@@ -22,6 +22,7 @@ const fold = load('fold.service.ts', {
   '@nestjs/common': { Injectable: () => (t) => t },
   '@prisma/client': {},
   '../prisma/prisma.service': { PrismaService: class {} },
+  './sync.util': { TX_TIMEOUT_MS: 20_000 },
 });
 const sweep = load('sweep.util.ts', {});
 
@@ -65,6 +66,10 @@ const cases = [
   ["an iPad's auto clock-out changes nothing (E14)", [ci('a', '2026-01-10T13:00:00Z'), co('auto:a', '2026-01-10T17:00:00Z', 'a', { source: 'device_auto' })]],
   // Patrollers (R9) and staff edits (R2).
   ['a clock-in from someone inactive is flagged (E16)', [ci('a', '2026-01-10T15:00:00Z', { statusNote: 'inactive_patroller' })]],
+  // A skewed iPad clock (server Plan 60 S2): the shift it sets is flagged; a duplicate's is not.
+  ['a clock-in from a skewed iPad clock is flagged', [ci('a', '2026-01-10T13:00:00Z', { statusNote: 'clock_skew' }), co('b', '2026-01-10T21:00:00Z', 'a')]],
+  ['a clock-out from a skewed iPad clock is flagged', [ci('a', '2026-01-10T13:00:00Z'), co('b', '2026-01-10T21:00:00Z', 'a', { statusNote: 'clock_skew' })]],
+  ['a skewed duplicate flags nothing', [ci('a', '2026-01-10T13:00:00Z'), ci('b', '2026-01-10T14:00:00Z', { statusNote: 'clock_skew' }), co('c', '2026-01-10T21:00:00Z', 'a')]],
   ['a staff correction keeps a duplicate a duplicate (E26)', [ci('lodge', '2026-01-10T13:00:00Z'), ci('summit', '2026-01-11T04:00:00Z', { resortId: 'resort-2', status: 'voided', statusNote: 'kept_duplicate', entryId: 'lodge' }), co('sweep:lodge:1', '2026-01-10T21:00:00Z', 'lodge', { source: 'admin', sweepAt: '2026-01-11T08:00:00Z' })]],
 ];
 
@@ -102,9 +107,14 @@ for (const tz of ['America/New_York', 'America/Denver']) {
   add('the evening before fall-back', local(2026, 10, 31, 23, 30, 0, tz));
   add('a 02:00 / 6h policy, daytime', local(2026, 1, 12, 8, 0, 0, tz), ['02:00', 6]);
   add('a 02:00 / 6h policy, evening', local(2026, 1, 12, 21, 0, 0, tz), ['02:00', 6]);
+  // A sweep time in the spring-forward gap is the first instant after it (server Plan 60 S3).
+  add('a 02:30 / 8h policy, the evening before spring-forward', local(2026, 3, 7, 22, 0, 0, tz), ['02:30', 8]);
+  add('a 02:30 / 4h policy, the evening before spring-forward', local(2026, 3, 7, 20, 0, 0, tz), ['02:30', 4]);
+  add('a 02:00 / 8h policy, the evening before spring-forward', local(2026, 3, 7, 22, 0, 0, tz), ['02:00', 8]);
+  add('a 01:30 / 8h policy, the evening before fall-back', local(2026, 10, 31, 22, 0, 0, tz), ['01:30', 8]);
 }
 
-const header = 'Generated from the server\'s foldEvents and sweep.util.ts (iOS Plan 43 §4.4, server Plan 59 §3). Both repos keep this file byte for byte; regenerate, do not hand-edit.';
+const header = 'Generated from the server\'s foldEvents and sweep.util.ts (iOS Plan 43 §4.4, server Plans 59 §3 and 60). Both repos keep this file byte for byte; regenerate, do not hand-edit.';
 fs.writeFileSync(path.join(OUT, 'time-clock-fold-vectors.json'), JSON.stringify({ about: header, cases: foldVectors }, null, 2) + '\n');
 fs.writeFileSync(path.join(OUT, 'time-clock-sweep-vectors.json'), JSON.stringify({ about: header, cases: sweepCases }, null, 2) + '\n');
 console.log(`${foldVectors.length} fold cases, ${sweepCases.length} sweep cases`);

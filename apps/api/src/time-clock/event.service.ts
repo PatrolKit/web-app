@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { NOTE, TimeClockFoldService } from './fold.service';
+import { CLOCK_SKEW_TOLERANCE_MS, NOTE, TimeClockFoldService } from './fold.service';
 import { isUniqueViolation } from '../common/util/prisma-errors';
 import { TimeClockSweepService } from './sweep.service';
 import type { ClockEventInput, EventResult } from '../contracts/time-clock.contracts';
@@ -87,12 +87,15 @@ export class TimeClockEventService {
       const occurredAt = new Date(event.occurredAt);
       const implausible = occurredAt.getTime() > now + FUTURE_TOLERANCE_MS;
       // Only the server sweeps (R5): an iPad's own auto is kept, and changes nothing.
+      // Off the roster wins over a skewed clock on a clock-in; both flag the shift.
       const note =
         event.source === 'device_auto'
           ? NOTE.serverSweeps
           : event.type === 'clock_in' && offRoster.has(event.patrollerId)
             ? NOTE.inactivePatroller
-            : null;
+            : Math.abs(event.clockSkewMs ?? 0) > CLOCK_SKEW_TOLERANCE_MS
+              ? NOTE.clockSkew
+              : null;
       try {
         // Implausible events are kept, not dropped, so an admin can see the bad clock.
         await this.prisma.timeClockEvent.create({

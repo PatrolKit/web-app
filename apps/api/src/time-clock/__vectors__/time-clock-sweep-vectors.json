@@ -1,5 +1,5 @@
 {
-  "about": "Generated from the server's foldEvents and sweep.util.ts (iOS Plan 43 §4.4, server Plan 59 §3). Both repos keep this file byte for byte; regenerate, do not hand-edit.",
+  "about": "Generated from the server's foldEvents and sweep.util.ts (iOS Plan 43 §4.4, server Plans 59 §3 and 60). Both repos keep this file byte for byte; regenerate, do not hand-edit.",
   "cases": [
     {
       "name": "daytime (America/New_York)",
@@ -119,6 +119,42 @@
       "clockOutAt": "2026-01-13T07:00:00Z"
     },
     {
+      "name": "a 02:30 / 8h policy, the evening before spring-forward (America/New_York)",
+      "timeZone": "America/New_York",
+      "clockInAt": "2026-03-08T03:00:00Z",
+      "autoCloseLocalTime": "02:30",
+      "autoCloseAfterHours": 8,
+      "sweepAt": "2026-03-08T07:00:00Z",
+      "clockOutAt": "2026-03-08T07:00:00Z"
+    },
+    {
+      "name": "a 02:30 / 4h policy, the evening before spring-forward (America/New_York)",
+      "timeZone": "America/New_York",
+      "clockInAt": "2026-03-08T01:00:00Z",
+      "autoCloseLocalTime": "02:30",
+      "autoCloseAfterHours": 4,
+      "sweepAt": "2026-03-08T07:00:00Z",
+      "clockOutAt": "2026-03-08T05:00:00Z"
+    },
+    {
+      "name": "a 02:00 / 8h policy, the evening before spring-forward (America/New_York)",
+      "timeZone": "America/New_York",
+      "clockInAt": "2026-03-08T03:00:00Z",
+      "autoCloseLocalTime": "02:00",
+      "autoCloseAfterHours": 8,
+      "sweepAt": "2026-03-08T07:00:00Z",
+      "clockOutAt": "2026-03-08T07:00:00Z"
+    },
+    {
+      "name": "a 01:30 / 8h policy, the evening before fall-back (America/New_York)",
+      "timeZone": "America/New_York",
+      "clockInAt": "2026-11-01T02:00:00Z",
+      "autoCloseLocalTime": "01:30",
+      "autoCloseAfterHours": 8,
+      "sweepAt": "2026-11-01T05:30:00Z",
+      "clockOutAt": "2026-11-01T05:30:00Z"
+    },
+    {
       "name": "daytime (America/Denver)",
       "timeZone": "America/Denver",
       "clockInAt": "2026-01-12T15:00:00Z",
@@ -234,6 +270,42 @@
       "autoCloseAfterHours": 6,
       "sweepAt": "2026-01-13T09:00:00Z",
       "clockOutAt": "2026-01-13T09:00:00Z"
+    },
+    {
+      "name": "a 02:30 / 8h policy, the evening before spring-forward (America/Denver)",
+      "timeZone": "America/Denver",
+      "clockInAt": "2026-03-08T05:00:00Z",
+      "autoCloseLocalTime": "02:30",
+      "autoCloseAfterHours": 8,
+      "sweepAt": "2026-03-08T09:00:00Z",
+      "clockOutAt": "2026-03-08T09:00:00Z"
+    },
+    {
+      "name": "a 02:30 / 4h policy, the evening before spring-forward (America/Denver)",
+      "timeZone": "America/Denver",
+      "clockInAt": "2026-03-08T03:00:00Z",
+      "autoCloseLocalTime": "02:30",
+      "autoCloseAfterHours": 4,
+      "sweepAt": "2026-03-08T09:00:00Z",
+      "clockOutAt": "2026-03-08T07:00:00Z"
+    },
+    {
+      "name": "a 02:00 / 8h policy, the evening before spring-forward (America/Denver)",
+      "timeZone": "America/Denver",
+      "clockInAt": "2026-03-08T05:00:00Z",
+      "autoCloseLocalTime": "02:00",
+      "autoCloseAfterHours": 8,
+      "sweepAt": "2026-03-08T09:00:00Z",
+      "clockOutAt": "2026-03-08T09:00:00Z"
+    },
+    {
+      "name": "a 01:30 / 8h policy, the evening before fall-back (America/Denver)",
+      "timeZone": "America/Denver",
+      "clockInAt": "2026-11-01T04:00:00Z",
+      "autoCloseLocalTime": "01:30",
+      "autoCloseAfterHours": 8,
+      "sweepAt": "2026-11-01T07:30:00Z",
+      "clockOutAt": "2026-11-01T07:30:00Z"
     }
   ]
 }

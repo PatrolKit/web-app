@@ -1,5 +1,5 @@
 {
-  "about": "Generated from the server's foldEvents and sweep.util.ts (iOS Plan 43 §4.4, server Plan 59 §3). Both repos keep this file byte for byte; regenerate, do not hand-edit.",
+  "about": "Generated from the server's foldEvents and sweep.util.ts (iOS Plan 43 §4.4, server Plans 59 §3 and 60). Both repos keep this file byte for byte; regenerate, do not hand-edit.",
   "cases": [
     {
       "name": "lone clock-in opens an entry",
@@ -1308,6 +1308,145 @@
       ],
       "eventStatus": {
         "a": "applied"
+      }
+    },
+    {
+      "name": "a clock-in from a skewed iPad clock is flagged",
+      "events": [
+        {
+          "id": "a",
+          "resortId": "resort-1",
+          "type": "clock_in",
+          "dutyType": "patrol",
+          "dutyNote": null,
+          "source": "device",
+          "occurredAt": "2026-01-10T13:00:00Z",
+          "statusNote": "clock_skew"
+        },
+        {
+          "id": "b",
+          "resortId": "resort-1",
+          "type": "clock_out",
+          "dutyType": null,
+          "dutyNote": null,
+          "source": "device",
+          "occurredAt": "2026-01-10T21:00:00Z",
+          "entryId": "a"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a",
+          "resortId": "resort-1",
+          "dutyType": "patrol",
+          "dutyNote": null,
+          "clockInAt": "2026-01-10T13:00:00Z",
+          "clockOutAt": "2026-01-10T21:00:00Z",
+          "status": "closed",
+          "closeReason": "manual",
+          "flagged": true,
+          "closeEventId": "b"
+        }
+      ],
+      "eventStatus": {
+        "a": "applied",
+        "b": "applied"
+      }
+    },
+    {
+      "name": "a clock-out from a skewed iPad clock is flagged",
+      "events": [
+        {
+          "id": "a",
+          "resortId": "resort-1",
+          "type": "clock_in",
+          "dutyType": "patrol",
+          "dutyNote": null,
+          "source": "device",
+          "occurredAt": "2026-01-10T13:00:00Z"
+        },
+        {
+          "id": "b",
+          "resortId": "resort-1",
+          "type": "clock_out",
+          "dutyType": null,
+          "dutyNote": null,
+          "source": "device",
+          "occurredAt": "2026-01-10T21:00:00Z",
+          "entryId": "a",
+          "statusNote": "clock_skew"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a",
+          "resortId": "resort-1",
+          "dutyType": "patrol",
+          "dutyNote": null,
+          "clockInAt": "2026-01-10T13:00:00Z",
+          "clockOutAt": "2026-01-10T21:00:00Z",
+          "status": "closed",
+          "closeReason": "manual",
+          "flagged": true,
+          "closeEventId": "b"
+        }
+      ],
+      "eventStatus": {
+        "a": "applied",
+        "b": "applied"
+      }
+    },
+    {
+      "name": "a skewed duplicate flags nothing",
+      "events": [
+        {
+          "id": "a",
+          "resortId": "resort-1",
+          "type": "clock_in",
+          "dutyType": "patrol",
+          "dutyNote": null,
+          "source": "device",
+          "occurredAt": "2026-01-10T13:00:00Z"
+        },
+        {
+          "id": "b",
+          "resortId": "resort-1",
+          "type": "clock_in",
+          "dutyType": "patrol",
+          "dutyNote": null,
+          "source": "device",
+          "occurredAt": "2026-01-10T14:00:00Z",
+          "statusNote": "clock_skew"
+        },
+        {
+          "id": "c",
+          "resortId": "resort-1",
+          "type": "clock_out",
+          "dutyType": null,
+          "dutyNote": null,
+          "source": "device",
+          "occurredAt": "2026-01-10T21:00:00Z",
+          "entryId": "a"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a",
+          "resortId": "resort-1",
+          "dutyType": "patrol",
+          "dutyNote": null,
+          "clockInAt": "2026-01-10T13:00:00Z",
+          "clockOutAt": "2026-01-10T21:00:00Z",
+          "status": "closed",
+          "closeReason": "manual",
+          "flagged": false,
+          "closeEventId": "c"
+        }
+      ],
+      "eventStatus": {
+        "a": "applied",
+        "b": "duplicate",
+        "c": "applied"
       }
     },
     {

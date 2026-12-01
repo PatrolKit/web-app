@@ -295,12 +295,18 @@ const walk = (term, params) => fetch(
 ).then(unwrap);
 
 const start = await walk(termA, {});
-let cursor = start.syncedAt;
+// syncedAt steps back 30s from the walk's start (Plan 60 S1), so it re-sends anything
+// written just before. D5 is about what the replay rewrites, so ask from the start itself.
+const SYNC_MARGIN_MS = 30_000;
+let cursor = new Date(Date.parse(start.syncedAt) + SYNC_MARGIN_MS).toISOString();
 // The rest of the cursor's millisecond, so a write in it is not mistaken for this one's.
 await new Promise((r) => setTimeout(r, 20));
 const janeAgain = clockIn(jane, hoursAgo(1));
 await submit(termA, [janeAgain]);
 const delta = await walk(termA, { updatedSince: cursor });
+const resent = await walk(termA, { updatedSince: start.syncedAt });
+ok('a delta from syncedAt re-sends what was written just before the walk (Plan 60 S1)',
+   resent.entries?.length > 1 && resent.entries.some((s) => s.id === janeAgain.id), String(resent.entries?.length));
 ok("a delta after one clock-in carries that entry alone, not the patroller's history (D5)",
    delta.entries?.length === 1 && delta.entries[0].id === janeAgain.id,
    JSON.stringify(delta.entries?.map((s) => s.id)));

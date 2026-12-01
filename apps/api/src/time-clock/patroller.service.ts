@@ -5,6 +5,7 @@ import { IS_LISTED_MEMBER } from '../common/identity/membership-kinds';
 import { displayName } from '../common/util/person';
 import type { DevicePatrollerResponse, PatrollerResponse } from '../contracts/time-clock.contracts';
 import { decodeCursor, encodeCursor } from '../common/util/cursor';
+import { syncedAtFrom } from './sync.util';
 
 /**
  * The time clock's roster is the org's members (Plan 57 D1). People are added,
@@ -138,7 +139,7 @@ export class PatrollerService {
     const last = rows[rows.length - 1];
     return {
       patrollers: rows.map(shape),
-      syncedAt: syncedAt.toISOString(),
+      syncedAt: syncedAtFrom(syncedAt),
       ...(last && rows.length === WALK_PAGE ? { nextAfter: encodeCursor(last.membership.updatedAt, last.id) } : {}),
     };
   }

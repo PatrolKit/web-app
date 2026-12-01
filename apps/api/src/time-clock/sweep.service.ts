@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { isUniqueViolation } from '../common/util/prisma-errors';
 import { TimeClockFoldService } from './fold.service';
 import { autoClockOutAt, sweepAt } from './sweep.util';
+import { TX_TIMEOUT_MS } from './sync.util';
 
 /** Soon after startup, so a sweep missed while the server was down runs at once (E2). */
 const FIRST_SWEEP_MS = 10_000;
@@ -94,7 +95,7 @@ export class TimeClockSweepService implements OnModuleInit, OnModuleDestroy {
             },
           });
           await this.foldService.recomputeForPatroller(entry.orgId, entry.patrollerId, tx);
-        }, { timeout: 20_000 });
+        }, { timeout: TX_TIMEOUT_MS });
         swept++;
       } catch (err) {
         // Another run swept it first; the row it wrote is the answer.

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { TX_TIMEOUT_MS } from './sync.util';
 
 /**
  * Folds a patroller's clock events into entries (§5.5, Plan 59 §3).
@@ -57,7 +58,15 @@ export const NOTE = {
   inactivePatroller: 'inactive_patroller',
   /** A patroller's clock-out at a time she chose (R6). */
   chosenTime: 'chosen_time',
+  /** An iPad event whose clock was off by more than the tolerance (Plan 60 S2). */
+  clockSkew: 'clock_skew',
 } as const;
+
+/** How far off an iPad's clock may be before its events flag their shift (Plan 60 S2). */
+export const CLOCK_SKEW_TOLERANCE_MS = 5 * 60_000;
+
+/** Notes that flag the shift an applied event sets: the time may need a staff check. */
+const FLAGS_SHIFT: ReadonlySet<string | null | undefined> = new Set([NOTE.inactivePatroller, NOTE.clockSkew]);
 
 export interface FoldResult {
   entries: FoldedEntry[];
@@ -108,7 +117,7 @@ export function foldEvents(events: FoldEvent[]): FoldResult {
         clockOutAt: null,
         status: 'open',
         closeReason: null,
-        flagged: e.statusNote === NOTE.inactivePatroller,
+        flagged: FLAGS_SHIFT.has(e.statusNote),
         closeEventId: null,
       };
       entries.push(open);
@@ -128,7 +137,10 @@ export function foldEvents(events: FoldEvent[]): FoldResult {
     open.closeReason = e.source === 'auto' ? 'auto' : e.source === 'admin' ? 'admin' : 'manual';
     // An admin close is deliberate, so it is never flagged for review; an automatic one
     // always is, because nobody confirmed the patroller actually left.
-    open.flagged = open.closeReason === 'auto' || (open.flagged && open.closeReason !== 'admin');
+    // A clock-out from a skewed iPad clock flags it too (Plan 60 S2).
+    open.flagged =
+      open.closeReason === 'auto' ||
+      (open.closeReason !== 'admin' && (open.flagged || e.statusNote === NOTE.clockSkew));
     open.closeEventId = e.id;
     eventStatus.set(e.id, 'applied');
     open = null;
@@ -239,7 +251,7 @@ export class TimeClockFoldService {
   ): Promise<void> {
     if (!tx) {
       await this.prisma.$transaction((t) => this.recomputeForPatroller(orgId, patrollerId, t), {
-        timeout: 20_000,
+        timeout: TX_TIMEOUT_MS,
       });
       return;
     }

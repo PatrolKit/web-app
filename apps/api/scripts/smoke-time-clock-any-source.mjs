@@ -226,6 +226,17 @@ ok('an iPad clock-in from someone inactive is accepted and flagged (E16)',
 const eveOwn = await eve.call('GET', '/shift');
 ok('but she cannot use her own clock', eveOwn.status === 403, String(eveOwn.status));
 
+// ─── Plan 60 S2: a skewed iPad clock ─────────────────────────────────────────
+
+const ivy = await patroller('Ivy');
+const ivyIn = ipadIn(ivy, hoursAgo(3), { clockSkewMs: 4 * 60_000 });
+const ivyOut = ipadOut(ivy, hoursAgo(1), ivyIn.id, { clockSkewMs: -6 * 60_000 });
+const ivySent = await send(lodgeIpad, [ivyIn, ivyOut]);
+const ivyEntry = (await entriesOf(ivy))[0];
+ok('an iPad clock within 5 minutes is fine, one further off flags the shift (S2)',
+   ivySent.results?.[0]?.note == null && ivySent.results?.[1]?.note === 'clock_skew' &&
+   ivyEntry?.status === 'closed' && ivyEntry?.flagged === true, JSON.stringify(ivySent.results));
+
 // ─── R8: staff ───────────────────────────────────────────────────────────────
 
 const fay = await patroller('Fay');

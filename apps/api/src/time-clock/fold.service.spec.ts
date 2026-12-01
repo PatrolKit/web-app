@@ -160,6 +160,36 @@ describe('foldEvents (Plan 59 §3)', () => {
     expect(eventStatus.get('summit-out')).toBe('orphan');
   });
 
+  it("flags a shift set by a skewed iPad clock, unless staff close it (Plan 60 S2)", () => {
+    const skewIn = foldEvents([
+      clockIn('a', '2026-01-10T13:00:00Z', { statusNote: 'clock_skew' }),
+      clockOut('b', '2026-01-10T21:00:00Z', { entryId: 'a' }),
+    ]);
+    expect(skewIn.entries[0].flagged).toBe(true);
+
+    const skewOut = foldEvents([
+      clockIn('a', '2026-01-10T13:00:00Z'),
+      clockOut('b', '2026-01-10T21:00:00Z', { entryId: 'a', statusNote: 'clock_skew' }),
+    ]);
+    expect(skewOut.entries[0].flagged).toBe(true);
+
+    const staffClose = foldEvents([
+      clockIn('a', '2026-01-10T13:00:00Z', { statusNote: 'clock_skew' }),
+      clockOut('admin-close:a', '2026-01-10T17:00:00Z', { source: 'admin', entryId: 'a' }),
+    ]);
+    expect(staffClose.entries[0].flagged).toBe(false);
+  });
+
+  it("doesn't flag a shift for a skewed duplicate or orphan (Plan 60 S2)", () => {
+    const { entries } = foldEvents([
+      clockIn('a', '2026-01-10T13:00:00Z'),
+      clockIn('dup', '2026-01-10T14:00:00Z', { statusNote: 'clock_skew' }),
+      clockOut('stray', '2026-01-10T15:00:00Z', { entryId: 'other', statusNote: 'clock_skew' }),
+      clockOut('b', '2026-01-10T21:00:00Z', { entryId: 'a' }),
+    ]);
+    expect(entries).toEqual([expect.objectContaining({ id: 'a', flagged: false })]);
+  });
+
   it('lets a clock-out written before Plan 59, naming nothing, close the open shift', () => {
     const { entries } = foldEvents([clockIn('a', '2026-01-10T13:00:00Z'), clockOut('b', '2026-01-10T21:00:00Z')]);
     expect(entries[0]).toMatchObject({ status: 'closed', closeEventId: 'b' });

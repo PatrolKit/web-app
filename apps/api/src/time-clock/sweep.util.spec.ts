@@ -1,4 +1,4 @@
-import { autoClockOutAt, autoEventId, sweepAt } from './sweep.util';
+import { autoClockOutAt, autoEventId, instantForLocal, sweepAt } from './sweep.util';
 
 const TZ = 'America/New_York';
 
@@ -62,5 +62,25 @@ describe('autoClockOutAt (the §5.6 table)', () => {
 describe('autoEventId', () => {
   it('derives the same id on every device, so duplicate closes are no-ops', () => {
     expect(autoEventId('entry-abc')).toBe('auto:entry-abc');
+  });
+});
+
+describe('a sweep time in the spring-forward gap (Plan 60 S3)', () => {
+  it('is the first instant after the gap', () => {
+    // Denver, Saturday 22:00 MST, policy 02:30: 02:30 doesn't exist, so 03:00 MDT.
+    expect(sweepAt(new Date('2027-03-14T05:00:00Z'), 'America/Denver', '02:30').toISOString()).toBe('2027-03-14T09:00:00.000Z');
+    expect(instantForLocal(2027, 3, 14, 2, 30, TZ).toISOString()).toBe('2027-03-14T07:00:00.000Z');
+    expect(instantForLocal(2026, 3, 8, 2, 0, TZ).toISOString()).toBe('2026-03-08T07:00:00.000Z');
+    expect(instantForLocal(2026, 10, 4, 2, 30, 'Australia/Sydney').toISOString()).toBe('2026-10-03T16:00:00.000Z');
+  });
+
+  it('still takes the 4h rule when it comes first', () => {
+    // Denver, Saturday 20:00 MST (03:00Z): 4h later is 00:00 MST, before the gap.
+    expect(autoClockOutAt(new Date('2027-03-14T03:00:00Z'), 'America/Denver', '02:30', 4).toISOString()).toBe('2027-03-14T07:00:00.000Z');
+  });
+
+  it('leaves fall-back night on the first occurrence', () => {
+    expect(instantForLocal(2026, 11, 1, 1, 30, 'America/Denver').toISOString()).toBe('2026-11-01T07:30:00.000Z');
+    expect(instantForLocal(2026, 11, 1, 1, 30, TZ).toISOString()).toBe('2026-11-01T05:30:00.000Z');
   });
 });

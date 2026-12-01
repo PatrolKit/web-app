@@ -1,9 +1,8 @@
 /**
  * Sweep-time arithmetic, mirrored by `AutoClockOutService` on iOS (§5.6).
  *
- * Devices, not the server, originate auto clock-outs. The server needs the same maths
- * only to answer "which open entries should a device already have closed?" for the
- * admin "still open" view.
+ * Only the server sweeps (Plan 59 R5). An iPad does the same maths to hide a shift past
+ * its sweep from its own screens, so the two must agree to the minute.
  */
 
 /** Offset in ms between UTC and the zone's local wall time at that instant. */
@@ -34,7 +33,13 @@ function zoneOffsetMs(instant: Date, timeZone: string): number {
   return asUtc - instant.getTime();
 }
 
-/** The instant at which the given local wall time occurs in the zone. */
+/**
+ * The instant at which the given local wall time occurs in the zone.
+ *
+ * A wall time that occurs twice (fall-back) is its first occurrence. One that doesn't
+ * occur, in a spring-forward gap, is the first instant after the gap (Plan 60 S3), as iOS's
+ * `Calendar.nextDate(.nextTime)` gives.
+ */
 export function instantForLocal(
   year: number,
   month: number,
@@ -47,7 +52,20 @@ export function instantForLocal(
   // Two passes settle the offset even across a DST boundary.
   let instant = new Date(naive - zoneOffsetMs(new Date(naive), timeZone));
   instant = new Date(naive - zoneOffsetMs(instant, timeZone));
-  return instant;
+  if (instant.getTime() + zoneOffsetMs(instant, timeZone) === naive) return instant;
+
+  // In a gap. Read with one side's offset, the wall time lands on the other side of the
+  // transition; search between the two readings, to the minute, for the transition.
+  const other = naive - zoneOffsetMs(instant, timeZone);
+  let lo = Math.min(instant.getTime(), other);
+  let hi = Math.max(instant.getTime(), other);
+  const after = zoneOffsetMs(new Date(hi), timeZone);
+  while (hi - lo > 60_000) {
+    const mid = lo + Math.floor((hi - lo) / 2 / 60_000) * 60_000;
+    if (zoneOffsetMs(new Date(mid), timeZone) === after) hi = mid;
+    else lo = mid;
+  }
+  return new Date(hi);
 }
 
 /** The calendar date an instant falls on in the zone. */

@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NOTE, TimeClockFoldService, writeAdminClose } from './fold.service';
 import { TimeClockSweepService } from './sweep.service';
 import { sweepAt } from './sweep.util';
+import { syncedAtFrom, TX_TIMEOUT_MS } from './sync.util';
 import { displayName } from '../common/util/person';
 import { afterCursor, decodeCursor, encodeCursor } from '../common/util/cursor';
 import { seasonWhere } from './season.service';
@@ -89,7 +90,7 @@ export class TimeEntryService {
       return {
         entries: stale.slice(skip, skip + q.take).map(toResponse),
         total: stale.length,
-        syncedAt: syncedAt.toISOString(),
+        syncedAt: syncedAtFrom(syncedAt),
       };
     }
     const [entries, total] = await this.prisma.$transaction([
@@ -102,12 +103,13 @@ export class TimeEntryService {
       }),
       this.prisma.timeEntry.count({ where }),
     ]);
-    return { entries: entries.map(toResponse), total, syncedAt: syncedAt.toISOString() };
+    return { entries: entries.map(toResponse), total, syncedAt: syncedAtFrom(syncedAt) };
   }
 
   /**
-   * The delta as a keyset walk. `syncedAt` is taken before the read: a row committed
-   * while the walk runs is then returned again next time rather than skipped for good.
+   * The delta as a keyset walk. `syncedAt` steps back from the walk's start by more than
+   * any transaction can run (Plan 60 S1), so a row stamped before the walk but committed
+   * after it is returned next time rather than skipped for good.
    */
   private async walk(orgId: string, q: TimeEntryListQuery): Promise<TimeEntryPageResponse> {
     const syncedAt = new Date();
@@ -135,7 +137,7 @@ export class TimeEntryService {
     return {
       entries: entries.map(toResponse),
       total,
-      syncedAt: syncedAt.toISOString(),
+      syncedAt: syncedAtFrom(syncedAt),
       ...(last && entries.length === take ? { nextAfter: encodeCursor(last.updatedAt, last.id) } : {}),
     };
   }
@@ -305,7 +307,7 @@ export class TimeEntryService {
           },
         });
       },
-      { timeout: 20_000 },
+      { timeout: TX_TIMEOUT_MS },
     );
 
     const updated = await this.prisma.timeEntry.findFirstOrThrow({
@@ -347,7 +349,7 @@ export class TimeEntryService {
           },
         });
       },
-      { timeout: 20_000 },
+      { timeout: TX_TIMEOUT_MS },
     );
   }
 
@@ -438,7 +440,7 @@ export class TimeEntryService {
           },
         });
       },
-      { timeout: 20_000 },
+      { timeout: TX_TIMEOUT_MS },
     );
     const entry = await this.prisma.timeEntry.findFirstOrThrow({ where: { id }, include: ENTRY_INCLUDE });
     return toResponse(entry);
