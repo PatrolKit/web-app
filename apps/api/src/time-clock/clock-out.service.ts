@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { TimeClockFoldService, writeAdminClose } from './fold.service';
+import { TX_OPTIONS } from './sync.util';
 
 /**
  * No open entry outlives its member (TC-S13, Plan 57 D5). Making someone
@@ -56,7 +57,7 @@ export class ClockOutService {
           metadata: { closedAt: occurredAt.toISOString() },
         },
       });
-    });
+    }, TX_OPTIONS);
     return open.id;
   }
 
@@ -91,7 +92,7 @@ export class ClockOutService {
             metadata: { closedAt: occurredAt.toISOString() },
           },
         });
-      });
+      }, TX_OPTIONS);
     }
     return open.length;
   }

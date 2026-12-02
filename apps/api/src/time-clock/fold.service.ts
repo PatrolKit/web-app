@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { TX_TIMEOUT_MS } from './sync.util';
+import { TX_OPTIONS } from './sync.util';
 
 /**
  * Folds a patroller's clock events into entries (§5.5, Plan 59 §3).
@@ -235,6 +235,14 @@ export async function writeAdminClose(
   });
 }
 
+/**
+ * One replay per patroller at a time (D8). Two iPads syncing the same person at once
+ * would otherwise each read the log before the other's insert and write a stale fold.
+ */
+export async function lockPatroller(tx: Prisma.TransactionClient, patrollerId: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM PatrollerProfile WHERE id = ${patrollerId} FOR UPDATE`;
+}
+
 @Injectable()
 export class TimeClockFoldService {
   constructor(private readonly prisma: PrismaService) {}
@@ -242,7 +250,8 @@ export class TimeClockFoldService {
   /**
    * Replays one patroller's log and makes `TimeEntry` match it. Runs inside the
    * caller's transaction when one is supplied so a batch of events lands atomically, and
-   * in one of its own otherwise: the row lock below means nothing outside one.
+   * in one of its own otherwise: the row lock below means nothing outside one. A caller's
+   * transaction must use `TX_OPTIONS`, or the replay may miss events (see there).
    */
   async recomputeForPatroller(
     orgId: string,
@@ -250,15 +259,11 @@ export class TimeClockFoldService {
     tx?: Prisma.TransactionClient,
   ): Promise<void> {
     if (!tx) {
-      await this.prisma.$transaction((t) => this.recomputeForPatroller(orgId, patrollerId, t), {
-        timeout: TX_TIMEOUT_MS,
-      });
+      await this.prisma.$transaction((t) => this.recomputeForPatroller(orgId, patrollerId, t), TX_OPTIONS);
       return;
     }
 
-    // One replay per patroller at a time (D8). Two iPads syncing the same person at once
-    // would otherwise each read the log before the other's insert and write a stale fold.
-    await tx.$queryRaw`SELECT id FROM PatrollerProfile WHERE id = ${patrollerId} FOR UPDATE`;
+    await lockPatroller(tx, patrollerId);
 
     const events = await tx.timeClockEvent.findMany({
       where: {

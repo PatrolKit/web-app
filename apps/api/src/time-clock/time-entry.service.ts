@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NOTE, TimeClockFoldService, writeAdminClose } from './fold.service';
 import { TimeClockSweepService } from './sweep.service';
 import { sweepAt } from './sweep.util';
-import { syncedAtFrom, TX_TIMEOUT_MS } from './sync.util';
+import { syncedAtFrom, TX_OPTIONS } from './sync.util';
 import { displayName } from '../common/util/person';
 import { afterCursor, decodeCursor, encodeCursor } from '../common/util/cursor';
 import { seasonWhere } from './season.service';
@@ -307,7 +307,7 @@ export class TimeEntryService {
           },
         });
       },
-      { timeout: TX_TIMEOUT_MS },
+      TX_OPTIONS,
     );
 
     const updated = await this.prisma.timeEntry.findFirstOrThrow({
@@ -349,7 +349,7 @@ export class TimeEntryService {
           },
         });
       },
-      { timeout: TX_TIMEOUT_MS },
+      TX_OPTIONS,
     );
   }
 
@@ -440,7 +440,7 @@ export class TimeEntryService {
           },
         });
       },
-      { timeout: TX_TIMEOUT_MS },
+      TX_OPTIONS,
     );
     const entry = await this.prisma.timeEntry.findFirstOrThrow({ where: { id }, include: ENTRY_INCLUDE });
     return toResponse(entry);

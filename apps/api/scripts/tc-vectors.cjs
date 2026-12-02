@@ -22,7 +22,7 @@ const fold = load('fold.service.ts', {
   '@nestjs/common': { Injectable: () => (t) => t },
   '@prisma/client': {},
   '../prisma/prisma.service': { PrismaService: class {} },
-  './sync.util': { TX_TIMEOUT_MS: 20_000 },
+  './sync.util': { TX_OPTIONS: {} },
 });
 const sweep = load('sweep.util.ts', {});
 

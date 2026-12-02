@@ -2,9 +2,9 @@ import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@ne
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { isUniqueViolation } from '../common/util/prisma-errors';
-import { TimeClockFoldService } from './fold.service';
+import { lockPatroller, TimeClockFoldService } from './fold.service';
 import { autoClockOutAt, sweepAt } from './sweep.util';
-import { TX_TIMEOUT_MS } from './sync.util';
+import { TX_OPTIONS } from './sync.util';
 
 /** Soon after startup, so a sweep missed while the server was down runs at once (E2). */
 const FIRST_SWEEP_MS = 10_000;
@@ -78,9 +78,15 @@ export class TimeClockSweepService implements OnModuleInit, OnModuleDestroy {
       const moment = sweepAt(entry.clockInAt, entry.resort.timeZone, localTime);
       if (moment.getTime() > now.getTime()) continue;
 
-      const earlier = await this.prisma.timeClockEvent.count({ where: { id: { startsWith: `sweep:${entry.id}:` } } });
       try {
-        await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        const closed = await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+          // A clock-out may have closed it since the read above: lock, then look again.
+          await lockPatroller(tx, entry.patrollerId);
+          const still = await tx.timeEntry.count({
+            where: { id: entry.id, status: 'open', deletedAt: null, clockInAt: entry.clockInAt },
+          });
+          if (!still) return false;
+          const earlier = await tx.timeClockEvent.count({ where: { id: { startsWith: `sweep:${entry.id}:` } } });
           await tx.timeClockEvent.create({
             data: {
               id: `sweep:${entry.id}:${earlier + 1}`,
@@ -95,8 +101,9 @@ export class TimeClockSweepService implements OnModuleInit, OnModuleDestroy {
             },
           });
           await this.foldService.recomputeForPatroller(entry.orgId, entry.patrollerId, tx);
-        }, { timeout: TX_TIMEOUT_MS });
-        swept++;
+          return true;
+        }, TX_OPTIONS);
+        if (closed) swept++;
       } catch (err) {
         // Another run swept it first; the row it wrote is the answer.
         if (!isUniqueViolation(err)) throw err;
