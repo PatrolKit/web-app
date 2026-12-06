@@ -392,7 +392,7 @@ export class TimeEntryService {
     });
     if (overlap) {
       throw new ConflictException({
-        message: 'That overlaps another of her shifts. Correct or remove that one instead.',
+        message: 'That overlaps another of their time entries. Correct or delete that one instead.',
         code: 'overlaps',
         details: { entry: toResponse(overlap) },
       });

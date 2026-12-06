@@ -1691,6 +1691,21 @@ export const api = {
       request<import('./api.types').TimeEntryResponse>(`/orgs/${orgId}/time-clock/entries/${entryId}`, {
         method: 'PATCH', body: JSON.stringify(data),
       }),
+    /** The org's patrollers, for picking whose time entry staff add (Plan 61). */
+    patrollers: (orgId: string) =>
+      request<import('./api.types').PatrollerResponse[]>(`/orgs/${orgId}/time-clock/patrollers`),
+    /** A whole time entry, or one still open when clockOutAt is left out (Plan 59 R8). */
+    addEntry: (
+      orgId: string,
+      patrollerId: string,
+      data: { resortId: string; dutyType: string; dutyNote?: string | null; clockInAt: string; clockOutAt?: string },
+    ) =>
+      request<import('./api.types').TimeEntryResponse>(`/orgs/${orgId}/time-clock/patrollers/${patrollerId}/shifts`, {
+        method: 'POST', body: JSON.stringify(data),
+      }),
+    /** Sets the entry's events aside and tombstones it; the audit log keeps it (Plan 61). */
+    deleteEntry: (orgId: string, entryId: string) =>
+      request<void>(`/orgs/${orgId}/time-clock/entries/${entryId}`, { method: 'DELETE' }),
 
     // Reports
     hours: (orgId: string, params: { from?: string; to?: string; season?: number; resortId?: string; dutyType?: string } = {}) => {

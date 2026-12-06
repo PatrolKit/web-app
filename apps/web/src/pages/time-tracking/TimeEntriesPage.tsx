@@ -9,6 +9,8 @@ import {
   type Period,
 } from './shared';
 import { TimeEntryHistoryDialog } from './TimeEntryHistoryDialog';
+import AddTimeEntryDialog from './AddTimeEntryDialog';
+import DeleteTimeEntryDialog from './DeleteTimeEntryDialog';
 
 type View = 'stillOpen' | 'needsReview' | 'all';
 
@@ -29,7 +31,11 @@ export default function TimeEntriesPage() {
   const [editing, setEditing] = useState<TimeEntryResponse | null>(null);
   const [reopening, setReopening] = useState<TimeEntryResponse | null>(null);
   const [historyOf, setHistoryOf] = useState<TimeEntryResponse | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState<TimeEntryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** One line after an add or a delete, since the entry may not be in this view (Plan 61). */
+  const [done, setDone] = useState<string | null>(null);
 
   const { data: resorts = [] } = useQuery({
     queryKey: ['resorts', orgId],
@@ -63,6 +69,11 @@ export default function TimeEntriesPage() {
 
   const reset = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(0); };
 
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['time-clock/entries', orgId] });
+    queryClient.invalidateQueries({ queryKey: ['time-clock/clocked-in', orgId] });
+  };
+
   const patchMutation = useMutation({
     mutationFn: ({ entry, data }: { entry: TimeEntryResponse; data: Parameters<typeof api.timeClock.patchEntry>[2] }) =>
       api.timeClock.patchEntry(orgId, entry.id, data),
@@ -70,8 +81,7 @@ export default function TimeEntriesPage() {
       setEditing(null);
       setReopening(null);
       setError(null);
-      queryClient.invalidateQueries({ queryKey: ['time-clock/entries', orgId] });
-      queryClient.invalidateQueries({ queryKey: ['time-clock/clocked-in', orgId] });
+      refresh();
     },
     onError: (e: Error) => setError(e.message),
   });
@@ -96,6 +106,7 @@ export default function TimeEntriesPage() {
   return (
     <div className="space-y-4">
       {error && <p className="text-red-400 text-sm" role="alert">{error}</p>}
+      {done && <p className="text-green-400 text-sm" role="status">{done}</p>}
 
       <div className="flex flex-wrap items-center gap-2">
         {(['stillOpen', 'needsReview', 'all'] as View[]).map((v) => (
@@ -117,6 +128,12 @@ export default function TimeEntriesPage() {
         </select>
         {view !== 'stillOpen' && seasons && (
           <PeriodPicker seasons={seasons.seasons} period={period} onChange={reset(setChosen)} className={inputClass} />
+        )}
+        {canEdit && (
+          <button onClick={() => { setDone(null); setAdding(true); }}
+            className="bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded text-sm font-medium">
+            Add time entry
+          </button>
         )}
       </div>
 
@@ -206,6 +223,8 @@ export default function TimeEntriesPage() {
                         <>
                           <button onClick={() => setHistoryOf(entry)} className="text-gray-500 hover:text-white text-xs">History</button>
                           <button onClick={() => setEditing(entry)} className="text-gray-400 hover:text-white text-xs">Edit</button>
+                          <button onClick={() => { setDone(null); setDeleting(entry); }}
+                            className="text-red-400 hover:text-red-300 text-xs">Delete</button>
                         </>
                       )}
                     </td>
@@ -258,6 +277,22 @@ export default function TimeEntriesPage() {
       )}
 
       {historyOf && <TimeEntryHistoryDialog orgId={orgId} entry={historyOf} onClose={() => setHistoryOf(null)} />}
+      {adding && (
+        <AddTimeEntryDialog orgId={orgId} resorts={resorts} defaultResortId={resortId} onClose={() => setAdding(false)}
+          onAdded={(entry) => {
+            setAdding(false);
+            setDone(`Added ${entry.patrollerName ?? 'the'}${entry.patrollerName ? '’s' : ''} time entry.`);
+            refresh();
+          }} />
+      )}
+      {deleting && (
+        <DeleteTimeEntryDialog orgId={orgId} entry={deleting} onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            setDone(`Deleted ${deleting.patrollerName ?? 'the'}${deleting.patrollerName ? '’s' : ''} time entry.`);
+            setDeleting(null);
+            refresh();
+          }} />
+      )}
     </div>
   );
 }
