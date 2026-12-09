@@ -1,7 +1,11 @@
+/** The duty types, in the order every picker and the Hours report list them. */
+export const DUTY_TYPES = ['patrol', 'training', 'instruction', 'holiday', 'other'];
+
 const DUTY_STYLES: Record<string, string> = {
   patrol: 'bg-red-500/15 text-red-400',
   training: 'bg-blue-500/15 text-blue-400',
   instruction: 'bg-green-500/15 text-green-400',
+  holiday: 'bg-amber-500/15 text-amber-400',
   other: 'bg-gray-500/15 text-gray-400',
 };
 

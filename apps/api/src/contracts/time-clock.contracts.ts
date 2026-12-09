@@ -3,7 +3,7 @@ import { createZodDto } from 'nestjs-zod';
 
 // ─── Shared enums ─────────────────────────────────────────────────────────────
 
-export const DUTY_TYPES = ['patrol', 'training', 'instruction', 'other'] as const;
+export const DUTY_TYPES = ['patrol', 'training', 'instruction', 'holiday', 'other'] as const;
 export const DutyTypeSchema = z.enum(DUTY_TYPES);
 export type DutyType = z.infer<typeof DutyTypeSchema>;
 

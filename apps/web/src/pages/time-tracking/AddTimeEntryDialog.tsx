@@ -4,8 +4,7 @@ import { api } from '../../lib/api';
 import type { TimeEntryResponse } from '../../lib/api.types';
 import SearchableSelect from '../../components/SearchableSelect';
 import { addEntryBody, addRefusal, canAdd, patrollerOptions, type AddTimeEntryForm } from './addTimeEntry';
-
-const DUTY_TYPES = ['patrol', 'training', 'instruction', 'other'];
+import { DUTY_TYPES } from './shared';
 
 /**
  * Add time entry (Plan 61): a whole one, or one still open when the clock-out is left

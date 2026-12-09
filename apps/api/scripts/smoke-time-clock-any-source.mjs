@@ -237,6 +237,15 @@ ok('an iPad clock within 5 minutes is fine, one further off flags the shift (S2)
    ivySent.results?.[0]?.note == null && ivySent.results?.[1]?.note === 'clock_skew' &&
    ivyEntry?.status === 'closed' && ivyEntry?.flagged === true, JSON.stringify(ivySent.results));
 
+// ─── Holiday, a duty type like any other ────────────────────────────────────
+
+const hol = await patroller('Hol');
+const holIn = ipadIn(hol, hoursAgo(2), { dutyType: 'holiday' });
+const holSent = await send(lodgeIpad, [holIn]);
+const holEntry = (await entriesOf(hol))[0];
+ok('an iPad clock-in on holiday duty is a holiday entry', holSent.results?.[0]?.status === 'applied' && holEntry?.dutyType === 'holiday',
+   `${holSent.results?.[0]?.status} ${holEntry?.dutyType}`);
+
 // ─── R8: staff ───────────────────────────────────────────────────────────────
 
 const fay = await patroller('Fay');

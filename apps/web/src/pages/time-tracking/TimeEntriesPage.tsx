@@ -5,7 +5,7 @@ import { api } from '../../lib/api';
 import type { TimeEntryResponse } from '../../lib/api.types';
 import type { TimeTrackingContext } from './TimeTrackingLayout';
 import {
-  DutyBadge, PeriodPicker, elapsedLabel, formatDateTime, fromLocalInput, periodParams, toLocalInput,
+  DUTY_TYPES, DutyBadge, PeriodPicker, elapsedLabel, formatDateTime, fromLocalInput, periodParams, toLocalInput,
   type Period,
 } from './shared';
 import { TimeEntryHistoryDialog } from './TimeEntryHistoryDialog';
@@ -14,7 +14,6 @@ import DeleteTimeEntryDialog from './DeleteTimeEntryDialog';
 
 type View = 'stillOpen' | 'needsReview' | 'all';
 
-const DUTY_TYPES = ['patrol', 'training', 'instruction', 'other'];
 const PAGE = 100;
 
 /** Opens on "still open" — entries whose sweep has passed and no device closed (§6.4). */

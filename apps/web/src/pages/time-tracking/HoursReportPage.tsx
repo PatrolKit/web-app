@@ -3,9 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import type { TimeTrackingContext } from './TimeTrackingLayout';
-import { PeriodPicker, periodParams, type Period } from './shared';
-
-const DUTY_TYPES = ['patrol', 'training', 'instruction', 'other'];
+import { DUTY_TYPES, PeriodPicker, periodParams, type Period } from './shared';
 
 export default function HoursReportPage() {
   const { orgId } = useOutletContext<TimeTrackingContext>();
