@@ -87,6 +87,7 @@ export default function TimeTrackingLayout() {
         <NavLink to="" end className={navClass}>Overview</NavLink>
         <NavLink to="entries" className={navClass}>Time entries</NavLink>
         <NavLink to="hours" className={navClass}>Hours</NavLink>
+        {perms.has('time_tracking:manage') && <NavLink to="events" className={navClass}>Events</NavLink>}
         <span className="mx-2 text-gray-700 select-none">|</span>
         {perms.has('time_tracking:manage') && <NavLink to="health" className={navClass}>Health</NavLink>}
         {perms.has('time_tracking:admin') && <NavLink to="settings" className={navClass}>Settings</NavLink>}

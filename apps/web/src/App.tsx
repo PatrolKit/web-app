@@ -13,6 +13,7 @@ import TimeTrackingLayout from './pages/time-tracking/TimeTrackingLayout';
 import OverviewPage from './pages/time-tracking/OverviewPage';
 import TimeEntriesPage from './pages/time-tracking/TimeEntriesPage';
 import HoursReportPage from './pages/time-tracking/HoursReportPage';
+import TimeTrackingEventsPage from './pages/time-tracking/EventsPage';
 import TimeTrackingSettingsPage from './pages/time-tracking/SettingsPage';
 import DeviceSoftwareTab from './pages/admin/DeviceSoftwareTab';
 import ItemTaxonomyTab from './pages/admin/ItemTaxonomyTab';
@@ -193,6 +194,7 @@ export default function App() {
             <Route path="entries" element={<TimeEntriesPage />} />
             <Route path="shifts" element={<Navigate to="../entries" replace />} />
             <Route path="hours" element={<HoursReportPage />} />
+            <Route path="events" element={<TimeTrackingEventsPage />} />
             <Route path="health" element={<TimeClockHealthPage />} />
             <Route path="settings" element={<TimeTrackingSettingsPage />} />
           </Route>

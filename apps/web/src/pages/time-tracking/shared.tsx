@@ -1,3 +1,16 @@
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../../lib/api';
+/**
+ * The org's special events (Plan 62), current ones by default. With `retired`, all of
+ * them, for a filter or an entry that still carries a retired one.
+ */
+export function useSpecialEvents(orgId: string, retired = false) {
+  return useQuery({
+    queryKey: ['time-clock/special-events', orgId, retired],
+    queryFn: () => api.timeClock.specialEvents(orgId, retired),
+  }).data ?? [];
+}
+
 /** The duty types, in the order every picker and the Hours report list them. */
 export const DUTY_TYPES = ['patrol', 'training', 'instruction', 'holiday', 'other'];
 

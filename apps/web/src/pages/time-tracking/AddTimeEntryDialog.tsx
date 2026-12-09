@@ -3,8 +3,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import type { TimeEntryResponse } from '../../lib/api.types';
 import SearchableSelect from '../../components/SearchableSelect';
-import { addEntryBody, addRefusal, canAdd, patrollerOptions, type AddTimeEntryForm } from './addTimeEntry';
-import { DUTY_TYPES } from './shared';
+import { addEntryBody, addRefusal, canAdd, eventChoices, patrollerOptions, type AddTimeEntryForm } from './addTimeEntry';
+import { DUTY_TYPES, useSpecialEvents } from './shared';
 
 /**
  * Add time entry (Plan 61): a whole one, or one still open when the clock-out is left
@@ -23,6 +23,7 @@ export default function AddTimeEntryDialog({ orgId, resorts, defaultResortId, on
     resortId: defaultResortId || (resorts.length === 1 ? resorts[0].id : ''),
     dutyType: 'patrol',
     dutyNote: '',
+    specialEventId: '',
     clockIn: '',
     clockOut: '',
   });
@@ -34,6 +35,7 @@ export default function AddTimeEntryDialog({ orgId, resorts, defaultResortId, on
     queryFn: () => api.timeClock.patrollers(orgId),
   });
   const options = patrollerOptions(patrollers);
+  const events = eventChoices(useSpecialEvents(orgId));
 
   const save = useMutation({
     mutationFn: () => api.timeClock.addEntry(orgId, form.patrollerId, addEntryBody(form)),
@@ -73,6 +75,15 @@ export default function AddTimeEntryDialog({ orgId, resorts, defaultResortId, on
               </select>
             </label>
           </div>
+          {events.length > 0 && (
+            <label className="block">
+              <span className="text-gray-300">Event</span>
+              <select className={`${inputClass} mt-1 w-full`} value={form.specialEventId} onChange={(e) => set({ specialEventId: e.target.value })}>
+                <option value="">No event</option>
+                {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.name}</option>)}
+              </select>
+            </label>
+          )}
           {form.dutyType === 'other' && (
             <label className="block">
               <span className="text-gray-300">Note</span>

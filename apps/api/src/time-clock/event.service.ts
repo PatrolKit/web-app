@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CLOCK_SKEW_TOLERANCE_MS, NOTE, TimeClockFoldService } from './fold.service';
 import { isUniqueViolation } from '../common/util/prisma-errors';
 import { TimeClockSweepService } from './sweep.service';
+import { SpecialEventService } from './special-event.service';
 import type { ClockEventInput, EventResult } from '../contracts/time-clock.contracts';
 
 /** Anything dated further ahead than this is a broken device clock, not an entry (§5.7). */
@@ -19,6 +20,7 @@ export class TimeClockEventService {
     private readonly prisma: PrismaService,
     private readonly foldService: TimeClockFoldService,
     private readonly sweepService: TimeClockSweepService,
+    private readonly specialEvents: SpecialEventService,
   ) {}
 
   /**
@@ -38,7 +40,7 @@ export class TimeClockEventService {
     const affected = new Set<string>();
     const accepted: string[] = [];
 
-    const [resorts, patrollers, device, stored] = await Promise.all([
+    const [resorts, patrollers, device, stored, specialEvents] = await Promise.all([
       this.prisma.resort.findMany({ where: { orgId }, select: { id: true } }),
       this.prisma.patrollerProfile.findMany({
         where: { membership: { orgId } },
@@ -49,6 +51,8 @@ export class TimeClockEventService {
         where: { id: { in: events.map((e) => e.id) } },
         select: { id: true, orgId: true, status: true, statusNote: true },
       }),
+      // A retired event is still a known one: the clock-in was real (Plan 62 R5).
+      this.specialEvents.known(orgId, [...new Set(events.flatMap((e) => (e.specialEventId ? [e.specialEventId] : [])))]),
     ]);
     const resortIds = new Set(resorts.map((r) => r.id));
     const patrollerIds = new Set(patrollers.map((p) => p.id));
@@ -83,6 +87,10 @@ export class TimeClockEventService {
         results.set(event.id, { id: event.id, status: 'rejected', note: 'unknown_patroller' });
         continue;
       }
+      if (event.specialEventId && !specialEvents.has(event.specialEventId)) {
+        results.set(event.id, { id: event.id, status: 'rejected', note: 'unknown_special_event' });
+        continue;
+      }
 
       const occurredAt = new Date(event.occurredAt);
       const implausible = occurredAt.getTime() > now + FUTURE_TOLERANCE_MS;
@@ -109,6 +117,7 @@ export class TimeClockEventService {
             type: event.type,
             dutyType: event.dutyType ?? null,
             dutyNote: event.dutyNote ?? null,
+            specialEventId: event.specialEventId ?? null,
             source: event.source,
             occurredAt,
             clockSkewMs: event.clockSkewMs ?? null,

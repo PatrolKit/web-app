@@ -3,13 +3,15 @@ import { useOutletContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import type { TimeTrackingContext } from './TimeTrackingLayout';
-import { DUTY_TYPES, PeriodPicker, periodParams, type Period } from './shared';
+import { DUTY_TYPES, PeriodPicker, periodParams, useSpecialEvents, type Period } from './shared';
 
 export default function HoursReportPage() {
   const { orgId } = useOutletContext<TimeTrackingContext>();
 
   const [chosen, setChosen] = useState<Period | null>(null);
   const [resortId, setResortId] = useState('');
+  const [specialEventId, setSpecialEventId] = useState('');
+  const events = useSpecialEvents(orgId, true);
 
   const { data: resorts = [] } = useQuery({
     queryKey: ['resorts', orgId],
@@ -24,7 +26,7 @@ export default function HoursReportPage() {
   // This season's hours until someone picks another (Plan 55 D12).
   const period: Period | null =
     chosen ?? (seasons ? { kind: 'season', startYear: seasons.current.startYear } : null);
-  const params = { ...periodParams(period), resortId: resortId || undefined };
+  const params = { ...periodParams(period), resortId: resortId || undefined, specialEventId: specialEventId || undefined };
 
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ['time-clock/hours', orgId, params],
@@ -48,6 +50,12 @@ export default function HoursReportPage() {
           <option value="">All resorts</option>
           {resorts.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </select>
+        {events.length > 0 && (
+          <select className={inputClass} value={specialEventId} onChange={(e) => setSpecialEventId(e.target.value)}>
+            <option value="">All events</option>
+            {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.name}{ev.retiredAt ? ' (retired)' : ''}</option>)}
+          </select>
+        )}
         <span className="flex-1" />
         <a href={csvHref} className="text-sm text-red-400 hover:text-red-300">↓ Export CSV</a>
       </div>

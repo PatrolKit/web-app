@@ -5,7 +5,7 @@ import { CurrentDevice } from '../common/decorators/current-device.decorator';
 import type { AuthenticatedDevice } from '../common/guards/device-auth.guard';
 import { DevicesService } from './devices.service';
 import { BootstrapService } from '../bootstrap/bootstrap.service';
-import { RebindDeviceDto, TIME_CLOCK_TABLET_ROLES } from '../contracts/devices.contracts';
+import { RebindDeviceDto, SetDeviceSpecialEventDto, TIME_CLOCK_TABLET_ROLES } from '../contracts/devices.contracts';
 import type { DeviceMeResponse } from '../contracts/devices.contracts';
 
 @Controller('devices')
@@ -59,6 +59,19 @@ export class DevicesMeController {
       throw new ForbiddenException('Only a time clock terminal has a resort to change');
     }
     return this.devicesService.rebindSelf(device.deviceId, body.resortId);
+  }
+
+  /** The special event a time clock iPad tags its clock-ins with, or none (Plan 62 R6). */
+  @Patch('me/special-event')
+  @HttpCode(200)
+  setSpecialEvent(
+    @CurrentDevice() device: AuthenticatedDevice,
+    @Body() body: SetDeviceSpecialEventDto,
+  ): Promise<DeviceMeResponse> {
+    if (!(TIME_CLOCK_TABLET_ROLES as readonly string[]).includes(device.role)) {
+      throw new ForbiddenException('Only a time clock terminal tags clock-ins with an event');
+    }
+    return this.devicesService.setSpecialEventSelf(device.deviceId, body.specialEventId);
   }
 
   /**

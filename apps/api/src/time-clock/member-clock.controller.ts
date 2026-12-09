@@ -27,6 +27,12 @@ export class MemberClockController {
     return this.service.submit(orgId, req.membership.id, body);
   }
 
+  /** Current special events, for tagging a clock-in (Plan 62 U4). */
+  @Get('special-events')
+  specialEvents(@Param('orgId') orgId: string, @Req() req: MemberRequest) {
+    return this.service.currentSpecialEvents(orgId, req.membership.id);
+  }
+
   @Get('entries')
   entries(@Param('orgId') orgId: string, @Req() req: MemberRequest, @Query() q: MyEntriesQueryDto) {
     return this.service.entries(orgId, req.membership.id, q.take);

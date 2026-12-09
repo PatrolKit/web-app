@@ -70,6 +70,9 @@ const cases = [
   ['a clock-in from a skewed iPad clock is flagged', [ci('a', '2026-01-10T13:00:00Z', { statusNote: 'clock_skew' }), co('b', '2026-01-10T21:00:00Z', 'a')]],
   ['a clock-out from a skewed iPad clock is flagged', [ci('a', '2026-01-10T13:00:00Z'), co('b', '2026-01-10T21:00:00Z', 'a', { statusNote: 'clock_skew' })]],
   ['a skewed duplicate flags nothing', [ci('a', '2026-01-10T13:00:00Z'), ci('b', '2026-01-10T14:00:00Z', { statusNote: 'clock_skew' }), co('c', '2026-01-10T21:00:00Z', 'a')]],
+  // A special event is a tag on the clock-in, carried to the entry like its duty (server Plan 62 R2, R3).
+  ['a tagged clock-in gives a tagged entry', [ci('a', '2026-01-10T13:00:00Z', { specialEventId: 'race' }), co('b', '2026-01-10T21:00:00Z', 'a')]],
+  ['a duplicate with another tag leaves the shift its own', [ci('a', '2026-01-10T13:00:00Z'), ci('b', '2026-01-10T14:00:00Z', { specialEventId: 'race' }), co('c', '2026-01-10T21:00:00Z', 'a')]],
   ['a staff correction keeps a duplicate a duplicate (E26)', [ci('lodge', '2026-01-10T13:00:00Z'), ci('summit', '2026-01-11T04:00:00Z', { resortId: 'resort-2', status: 'voided', statusNote: 'kept_duplicate', entryId: 'lodge' }), co('sweep:lodge:1', '2026-01-10T21:00:00Z', 'lodge', { source: 'admin', sweepAt: '2026-01-11T08:00:00Z' })]],
 ];
 
@@ -80,7 +83,7 @@ const foldVectors = cases.map(([name, events]) => {
   return {
     name,
     events,
-    entries: entries.map((e) => ({ id: e.id, resortId: e.resortId, dutyType: e.dutyType, dutyNote: e.dutyNote, clockInAt: iso(e.clockInAt), clockOutAt: iso(e.clockOutAt), status: e.status, closeReason: e.closeReason, flagged: e.flagged, closeEventId: e.closeEventId })),
+    entries: entries.map((e) => ({ id: e.id, resortId: e.resortId, dutyType: e.dutyType, dutyNote: e.dutyNote, specialEventId: e.specialEventId, clockInAt: iso(e.clockInAt), clockOutAt: iso(e.clockOutAt), status: e.status, closeReason: e.closeReason, flagged: e.flagged, closeEventId: e.closeEventId })),
     eventStatus: Object.fromEntries([...eventStatus.entries()].sort(([a], [b]) => a.localeCompare(b))),
   };
 });
@@ -114,7 +117,7 @@ for (const tz of ['America/New_York', 'America/Denver']) {
   add('a 01:30 / 8h policy, the evening before fall-back', local(2026, 10, 31, 22, 0, 0, tz), ['01:30', 8]);
 }
 
-const header = 'Generated from the server\'s foldEvents and sweep.util.ts (iOS Plan 43 §4.4, server Plans 59 §3 and 60). Both repos keep this file byte for byte; regenerate, do not hand-edit.';
+const header = 'Generated from the server\'s foldEvents and sweep.util.ts (iOS Plan 43 §4.4, server Plans 59 §3, 60 and 62). Both repos keep this file byte for byte; regenerate, do not hand-edit.';
 fs.writeFileSync(path.join(OUT, 'time-clock-fold-vectors.json'), JSON.stringify({ about: header, cases: foldVectors }, null, 2) + '\n');
 fs.writeFileSync(path.join(OUT, 'time-clock-sweep-vectors.json'), JSON.stringify({ about: header, cases: sweepCases }, null, 2) + '\n');
 console.log(`${foldVectors.length} fold cases, ${sweepCases.length} sweep cases`);

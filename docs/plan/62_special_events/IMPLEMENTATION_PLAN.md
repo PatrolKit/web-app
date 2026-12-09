@@ -95,13 +95,15 @@ Regenerate the vectors. The iPad's `ReferenceFold` must follow (§6).
   `specialEventName`, so a client can show the tag without holding the event list.
 
 **The event itself:**
-- `SpecialEventResponse`: `{ id, name, retiredAt, updatedAt }`.
+- `SpecialEventResponse`: `{ id, name, retiredAt, entryCount, updatedAt }`. `entryCount` counts live
+  entries, so staff see it before retiring.
 - `CreateSpecialEventSchema`: `{ name }` (1–80 characters, trimmed).
 - `PatchSpecialEventSchema`: `{ name?, retired? }`.
 
 **The iPad's setting:**
 - `SetDeviceSpecialEventSchema`: `{ specialEventId: string | null }`.
-- `DeviceMeResponse` gains `specialEventId` and `specialEventName`.
+- `DeviceMeResponse` gains `specialEvent: { id, name } | null`, shaped like `resort`. The
+  device list gains `specialEventName`, for the Tablets page.
 - `PATCH devices/me/resort` is unchanged.
 
 ### 3.3 Routes
@@ -161,7 +163,7 @@ A correction re-sources the clock-in with the new tag, exactly as it does a new 
 | E1 | **The administration screen:** below the resort setting, add a **Special event** setting, off by default. Turning it on shows a dropdown of current events and "New event…". New event asks for a name, then `POST`s it, which needs a connection. Picking one sends `PATCH devices/me/special-event { specialEventId }`. Turning it off sends `{ specialEventId: null }`. The resort setting is unchanged. |
 | E2 | **Clock-ins:** while an event is set, every clock-in carries `specialEventId`, with the iPad's resort as always. Clock-outs carry no event. |
 | E3 | **The board** shows the event's name as a tag on entries that have one (`specialEventName` from the walk), and the screen says when the iPad is tagging with an event. |
-| E4 | **Retired while offline:** when `devices/me` comes back with no event (R5), the iPad stops tagging. Pending clock-ins already tagged are still sent and accepted. |
+| E4 | **Retired while offline:** when `devices/me` comes back with `specialEvent: null` (R5), the iPad stops tagging. Pending clock-ins already tagged are still sent and accepted. |
 | E5 | **The shared vectors:** copy the regenerated files. `ReferenceFold` carries `specialEventId` from the opening clock-in. |
 
 ---

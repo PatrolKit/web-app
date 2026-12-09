@@ -26,7 +26,7 @@ describe('time clock vectors shared with the iPad', () => {
 
       expect(
         entries.map((e) => ({
-          id: e.id, resortId: e.resortId, dutyType: e.dutyType, dutyNote: e.dutyNote,
+          id: e.id, resortId: e.resortId, dutyType: e.dutyType, dutyNote: e.dutyNote, specialEventId: e.specialEventId,
           clockInAt: iso(e.clockInAt), clockOutAt: iso(e.clockOutAt), status: e.status,
           closeReason: e.closeReason, flagged: e.flagged, closeEventId: e.closeEventId,
         })),

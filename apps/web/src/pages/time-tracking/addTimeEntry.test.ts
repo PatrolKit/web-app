@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../lib/api';
 import type { PatrollerResponse, TimeEntryResponse } from '../../lib/api.types';
-import { addEntryBody, addRefusal, canAdd, patrollerOptions, type AddTimeEntryForm } from './addTimeEntry';
+import { addEntryBody, addRefusal, canAdd, eventChoices, patrollerOptions, type AddTimeEntryForm } from './addTimeEntry';
 import { formatDateTime } from './shared';
 
 const form = (over: Partial<AddTimeEntryForm> = {}): AddTimeEntryForm => ({
-  patrollerId: 'p', resortId: 'r', dutyType: 'patrol', dutyNote: '', clockIn: '2026-12-03T08:00', clockOut: '', ...over,
+  patrollerId: 'p', resortId: 'r', dutyType: 'patrol', dutyNote: '', specialEventId: '', clockIn: '2026-12-03T08:00', clockOut: '', ...over,
 });
 
 const entry = (over: Partial<TimeEntryResponse> = {}): TimeEntryResponse => ({
   id: 'e', orgId: 'o', resortId: 'r', resortName: 'Lodge', patrollerId: 'p', patrollerName: 'Ann Smith', patrolLevel: null,
-  dutyType: 'patrol', dutyNote: null, clockInAt: '2026-12-03T13:00:00.000Z', clockOutAt: '2026-12-03T21:00:00.000Z',
+  dutyType: 'patrol', dutyNote: null, specialEventId: null, specialEventName: null, clockInAt: '2026-12-03T13:00:00.000Z', clockOutAt: '2026-12-03T21:00:00.000Z',
   status: 'closed', closeReason: 'manual', flagged: false, edited: false, deletedAt: null, updatedAt: '', ...over,
 });
 
@@ -69,5 +69,17 @@ describe('adding a time entry (Plan 61)', () => {
       p({ id: 'gone', displayName: 'Removed Member', active: false, deletedAt: '2026-12-01T00:00:00.000Z' }),
     ]);
     expect(options.map((o) => [o.value, o.sublabel])).toEqual([['on', '100001'], ['off', '100002 · Inactive'], ['staff', 'Inactive']]);
+  });
+
+  it('tags an entry only when an event is chosen (Plan 62)', () => {
+    expect(addEntryBody(form({ specialEventId: 'race' })).specialEventId).toBe('race');
+    expect(addEntryBody(form())).not.toHaveProperty('specialEventId');
+  });
+
+  it("offers current events, and keeps a retired one an entry already carries", () => {
+    const ev = (id: string, retiredAt: string | null) => ({ id, name: id, retiredAt, entryCount: 0, updatedAt: '' });
+    const all = [ev('race', null), ev('gala', '2026-12-01T00:00:00.000Z')];
+    expect(eventChoices(all).map((e) => e.id)).toEqual(['race']);
+    expect(eventChoices(all, 'gala').map((e) => e.id)).toEqual(['race', 'gala']);
   });
 });

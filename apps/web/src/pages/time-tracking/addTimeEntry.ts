@@ -1,5 +1,5 @@
 import { ApiError } from '../../lib/api';
-import type { PatrollerResponse, TimeEntryResponse } from '../../lib/api.types';
+import type { PatrollerResponse, SpecialEventResponse, TimeEntryResponse } from '../../lib/api.types';
 import { formatDateTime, fromLocalInput } from './shared';
 
 /** What the Add time entry popover holds, as its inputs give it (Plan 61). */
@@ -8,6 +8,8 @@ export interface AddTimeEntryForm {
   resortId: string;
   dutyType: string;
   dutyNote: string;
+  /** Empty for no event (Plan 62). */
+  specialEventId: string;
   /** `datetime-local` values, in the browser's zone. */
   clockIn: string;
   /** Empty for a time entry that's still open. */
@@ -30,6 +32,14 @@ export function patrollerOptions(roster: PatrollerResponse[]) {
     }));
 }
 
+/**
+ * The events a time entry can be tagged with (Plan 62): the current ones, and the one it
+ * already carries even if that's since been retired, so editing it doesn't lose it.
+ */
+export function eventChoices(all: SpecialEventResponse[], keepId: string | null = null) {
+  return all.filter((e) => !e.retiredAt || e.id === keepId);
+}
+
 export const canAdd = (f: AddTimeEntryForm) => !!(f.patrollerId && f.resortId && f.clockIn);
 
 /** The request body: a whole time entry, or one still open when there's no clock-out. */
@@ -40,6 +50,7 @@ export function addEntryBody(f: AddTimeEntryForm) {
     dutyType: f.dutyType,
     // The server refuses a note on any duty but "other".
     ...(f.dutyType === 'other' && note ? { dutyNote: note } : {}),
+    ...(f.specialEventId ? { specialEventId: f.specialEventId } : {}),
     clockInAt: fromLocalInput(f.clockIn),
     ...(f.clockOut ? { clockOutAt: fromLocalInput(f.clockOut) } : {}),
   };

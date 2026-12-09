@@ -217,6 +217,7 @@ export class DevicesService {
         bridgedPrinter: true,
         bridgedStations: BRIDGED_STATIONS_SELECT,
         resort: true,
+        specialEvent: { select: { name: true } },
         attendedStation: { select: { name: true, deletedAt: true } },
       },
     });
@@ -237,6 +238,8 @@ export class DevicesService {
       // A retired resort reads as unbound, the same way a retired station does.
       resortId: d.resort && !d.resort.deletedAt ? d.resort.id : null,
       resortName: d.resort && !d.resort.deletedAt ? d.resort.name : null,
+      // The event it tags clock-ins with, beside its resort (Plan 62 R6).
+      specialEventName: d.specialEvent?.name ?? null,
       hardwareId: d.hardwareId,
       appMode: d.appMode,
       appVersion: d.appVersion,
@@ -377,6 +380,36 @@ export class DevicesService {
   }
 
   /**
+   * A time clock iPad choosing the special event it tags its clock-ins with, beside its
+   * resort, or none (Plan 62 R6). Only a current event of its own org: one retired since
+   * the iPad last looked is refused, and the iPad shows the list again.
+   */
+  async setSpecialEventSelf(deviceId: string, specialEventId: string | null): Promise<DeviceMeResponse> {
+    const device = await this.prisma.device.findUnique({ where: { id: deviceId } });
+    if (!device) throw new UnauthorizedException('Device not found');
+    if (specialEventId) {
+      const event = await this.prisma.specialEvent.findFirst({
+        where: { id: specialEventId, orgId: device.orgId, retiredAt: null },
+        select: { id: true },
+      });
+      if (!event) {
+        throw new BadRequestException({ message: 'That special event is retired or not one of this organization’s.', code: 'unknown_special_event' });
+      }
+    }
+    await this.prisma.device.update({ where: { id: deviceId }, data: { specialEventId } });
+    await this.auditService.log({
+      actorType: 'device',
+      actorId: deviceId,
+      orgId: device.orgId,
+      action: 'device.special_event_set',
+      targetType: 'device',
+      targetId: deviceId,
+      metadata: { specialEventId },
+    });
+    return this.getDeviceMe(deviceId);
+  }
+
+  /**
    * The one rule every write path shares: a resort binding belongs to a device
    * that stands somewhere, and names a live resort in the device's own org.
    *
@@ -415,6 +448,7 @@ export class DevicesService {
         attendedStation: { select: { id: true, name: true, code: true, deletedAt: true, bridgeDeviceId: true } },
         bridgedStations: BRIDGED_STATIONS_SELECT,
         resort: { select: { id: true, name: true, timeZone: true, deletedAt: true } },
+        specialEvent: { select: { id: true, name: true } },
       },
     });
 
@@ -501,6 +535,7 @@ export class DevicesService {
             timeZone: device.resort.timeZone,
           }
         : null,
+      specialEvent: device.specialEvent,
       sellerSiteUrl: this.config.get<string>('app.sellerSiteUrl')!,
       orgLogoUrl: device.org.logoUrl ?? null,
       modules,

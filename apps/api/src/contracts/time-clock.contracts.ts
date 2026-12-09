@@ -133,9 +133,14 @@ export const ClockEventSchema = z
     clockSkewMs: z.number().int().nullable().optional(),
     /// The shift a clock-out closes (Plan 59 R3): required on a clock-out, refused on a clock-in.
     entryId: z.string().min(1).max(120).optional(),
+    /// The special event a clock-in is tagged with (Plan 62 R2); refused on a clock-out.
+    specialEventId: z.string().min(1).max(64).optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
+    if (v.type === 'clock_out' && v.specialEventId) {
+      ctx.addIssue({ code: 'custom', message: 'clock_out must not carry a specialEventId', path: ['specialEventId'] });
+    }
     if (v.type === 'clock_out' && !v.entryId) {
       ctx.addIssue({ code: 'custom', message: 'clock_out requires an entryId', path: ['entryId'] });
     }
@@ -187,6 +192,9 @@ export const TimeEntryResponseSchema = z.object({
   patrolLevel: z.string().nullable(),
   dutyType: z.string(),
   dutyNote: z.string().nullable(),
+  /** The special event it's tagged with (Plan 62), with its name so no list is needed. */
+  specialEventId: z.string().nullable(),
+  specialEventName: z.string().nullable(),
   clockInAt: z.string(),
   clockOutAt: z.string().nullable(),
   status: z.string(),
@@ -204,6 +212,7 @@ export const ENTRY_STATUSES = ['open', 'closed'] as const;
 export const TimeEntryListQuerySchema = z
   .object({
     resortId: z.string().max(64).optional(),
+    specialEventId: z.string().max(64).optional(),
     status: z.enum(ENTRY_STATUSES).optional(),
     dutyType: DutyTypeSchema.optional(),
     from: instant.optional(),
@@ -268,6 +277,7 @@ export const PatrollerLogResponseSchema = z.object({
       type: z.string(),
       dutyType: z.string().nullable(),
       dutyNote: z.string().nullable(),
+      specialEventId: z.string().nullable(),
       source: z.string(),
       status: z.string(),
       statusNote: z.string().nullable(),
@@ -297,10 +307,11 @@ export const MemberClockEventSchema = z
   .object({
     id: z.string().min(1).max(120),
     type: ClockEventTypeSchema,
-    /// A clock-in's resort and duty.
+    /// A clock-in's resort and duty, and the special event it's tagged with (Plan 62 U4).
     resortId: z.string().min(1).max(64).optional(),
     dutyType: DutyTypeSchema.optional(),
     dutyNote: z.string().max(120).nullable().optional(),
+    specialEventId: z.string().min(1).max(64).optional(),
     /// The shift a clock-out closes.
     entryId: z.string().min(1).max(120).optional(),
     /// A clock-out time she chose, between the shift's clock-in and now (R6).
@@ -317,7 +328,7 @@ export const MemberClockEventSchema = z
       if (v.chosenAt) issue('chosenAt', 'clock_in must not carry a chosenAt');
     } else {
       if (!v.entryId) issue('entryId', 'clock_out requires an entryId');
-      if (v.resortId || v.dutyType || v.dutyNote) issue('type', 'clock_out carries no resort or duty');
+      if (v.resortId || v.dutyType || v.dutyNote || v.specialEventId) issue('type', 'clock_out carries no resort, duty or event');
     }
     if (v.dutyNote && v.dutyType !== 'other') issue('dutyNote', "dutyNote is only allowed when dutyType is 'other'");
   });
@@ -344,6 +355,7 @@ export const AddShiftSchema = z
     resortId: z.string().min(1).max(64),
     dutyType: DutyTypeSchema,
     dutyNote: z.string().max(120).nullable().optional(),
+    specialEventId: z.string().min(1).max(64).nullable().optional(),
     clockInAt: instant,
     clockOutAt: instant.optional(),
   })
@@ -362,6 +374,8 @@ export const PatchTimeEntrySchema = z
     clockOutAt: z.string().datetime({ offset: true }).nullable().optional(),
     dutyType: DutyTypeSchema.optional(),
     dutyNote: z.string().max(120).nullable().optional(),
+    /// Set, change or clear (null) the entry's special event (Plan 62 R2).
+    specialEventId: z.string().min(1).max(64).nullable().optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, { message: 'At least one field must be provided' });
@@ -392,6 +406,7 @@ export const HoursReportQuerySchema = z
     to: instant.optional(),
     season: seasonYear.optional(),
     resortId: z.string().max(64).optional(),
+    specialEventId: z.string().max(64).optional(),
     dutyType: DutyTypeSchema.optional(),
   })
   .strict();
@@ -399,6 +414,32 @@ export const HoursReportQuerySchema = z
 export class HoursReportQueryDto extends createZodDto(HoursReportQuerySchema) {}
 export type HoursReportQuery = z.infer<typeof HoursReportQuerySchema>;
 export type HoursReportRow = z.infer<typeof HoursReportRowSchema>;
+
+// ─── Special events (Plan 62) ───────────────────────────────────────────────
+
+const eventName = z.string().trim().min(1).max(80);
+
+export const SpecialEventResponseSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  retiredAt: z.string().nullable(),
+  /** How many live time entries carry it; staff see it before retiring. */
+  entryCount: z.number(),
+  updatedAt: z.string(),
+});
+
+export const SpecialEventListQuerySchema = z.object({ retired: bool.optional() }).strict();
+export const CreateSpecialEventSchema = z.object({ name: eventName }).strict();
+export const PatchSpecialEventSchema = z
+  .object({ name: eventName.optional(), retired: z.boolean().optional() })
+  .strict()
+  .refine((v) => v.name !== undefined || v.retired !== undefined, { message: 'Give a name or retired' });
+
+export class SpecialEventListQueryDto extends createZodDto(SpecialEventListQuerySchema) {}
+export class CreateSpecialEventDto extends createZodDto(CreateSpecialEventSchema) {}
+export class PatchSpecialEventDto extends createZodDto(PatchSpecialEventSchema) {}
+export type SpecialEventResponse = z.infer<typeof SpecialEventResponseSchema>;
+export type PatchSpecialEvent = z.infer<typeof PatchSpecialEventSchema>;
 
 // ─── Seasons (Plan 55 D12) ──────────────────────────────────────────────────
 

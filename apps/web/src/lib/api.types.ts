@@ -216,6 +216,8 @@ export interface DeviceItem {
    */
   resortId: string | null;
   resortName: string | null;
+  /** The special event a time clock iPad tags its clock-ins with (Plan 62). */
+  specialEventName: string | null;
   /**
    * What a device running the PatrolKit device image last reported when it
    * fetched its bootstrap manifest. Null for every other kind of device, and
@@ -1192,6 +1194,9 @@ export interface TimeEntryResponse {
   patrolLevel: string | null;
   dutyType: string;
   dutyNote: string | null;
+  /** The special event it's tagged with (Plan 62). */
+  specialEventId: string | null;
+  specialEventName: string | null;
   clockInAt: string;
   clockOutAt: string | null;
   status: string;
@@ -1200,6 +1205,15 @@ export interface TimeEntryResponse {
   /** Corrected by staff at least once; its history says how. */
   edited: boolean;
   deletedAt: string | null;
+  updatedAt: string;
+}
+
+/** A special event: a tag a time entry may carry beside its resort (Plan 62). */
+export interface SpecialEventResponse {
+  id: string;
+  name: string;
+  retiredAt: string | null;
+  entryCount: number;
   updatedAt: string;
 }
 

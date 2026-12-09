@@ -18,6 +18,8 @@ type FoldEvent = {
   type: string;
   dutyType: string | null;
   dutyNote: string | null;
+  /** The special event a clock-in is tagged with (Plan 62 R2). */
+  specialEventId?: string | null;
   source: string;
   occurredAt: Date;
   /** The shift a clock-out names; on a kept duplicate, the shift it belongs to. */
@@ -34,6 +36,8 @@ export type FoldedEntry = {
   resortId: string;
   dutyType: string;
   dutyNote: string | null;
+  /** From the opening clock-in, like its duty (Plan 62 R2). */
+  specialEventId: string | null;
   clockInAt: Date;
   clockOutAt: Date | null;
   status: 'open' | 'closed';
@@ -113,6 +117,7 @@ export function foldEvents(events: FoldEvent[]): FoldResult {
         resortId: e.resortId,
         dutyType: e.dutyType ?? 'patrol',
         dutyNote: e.dutyNote ?? null,
+        specialEventId: e.specialEventId ?? null,
         clockInAt: e.occurredAt,
         clockOutAt: null,
         status: 'open',
@@ -184,6 +189,7 @@ export function entryChanges(stored: StoredEntry[], folded: FoldedEntry[]): Entr
       s.resortId === f.resortId &&
       s.dutyType === f.dutyType &&
       s.dutyNote === f.dutyNote &&
+      s.specialEventId === f.specialEventId &&
       sameTime(s.clockInAt, f.clockInAt) &&
       sameTime(s.clockOutAt, f.clockOutAt) &&
       s.status === f.status &&
@@ -285,6 +291,7 @@ export class TimeClockFoldService {
         type: true,
         dutyType: true,
         dutyNote: true,
+        specialEventId: true,
         source: true,
         occurredAt: true,
         status: true,
@@ -300,6 +307,7 @@ export class TimeClockFoldService {
         resortId: true,
         dutyType: true,
         dutyNote: true,
+        specialEventId: true,
         clockInAt: true,
         clockOutAt: true,
         status: true,
@@ -321,6 +329,7 @@ export class TimeClockFoldService {
       resortId: s.resortId,
       dutyType: s.dutyType,
       dutyNote: s.dutyNote,
+      specialEventId: s.specialEventId,
       clockInAt: s.clockInAt,
       clockOutAt: s.clockOutAt,
       status: s.status,

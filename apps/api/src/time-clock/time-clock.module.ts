@@ -21,6 +21,8 @@ import { TimeClockHealthController } from './health.controller';
 import { TimeClockSweepService } from './sweep.service';
 import { MemberClockService } from './member-clock.service';
 import { MemberClockController } from './member-clock.controller';
+import { SpecialEventService } from './special-event.service';
+import { SpecialEventController } from './special-event.controller';
 
 @Module({
   imports: [AuthModule, PermissionsModule],
@@ -34,6 +36,7 @@ import { MemberClockController } from './member-clock.controller';
     SeasonController,
     TimeClockHealthController,
     MemberClockController,
+    SpecialEventController,
   ],
   providers: [
     TimeClockFoldService,
@@ -47,7 +50,8 @@ import { MemberClockController } from './member-clock.controller';
     ClockOutService,
     TimeClockSweepService,
     MemberClockService,
+    SpecialEventService,
   ],
-  exports: [ClockOutService, TimeClockSweepService],
+  exports: [ClockOutService, TimeClockSweepService, SpecialEventService],
 })
 export class TimeClockModule {}

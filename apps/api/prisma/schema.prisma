@@ -50,7 +50,7 @@ model User {
   /// where the destination resolves from `verifiedEmail` / `verifiedPhone` when
   /// the money moves — storing a copy would let someone change their email and
   /// leave the payout pointed at the old one.
-  payoutHandle String?
+  payoutHandle          String?
   /// When `payoutHandle` was read from the seller's Venmo code, scanned at the
   /// counter (Plan 35). Only a scanned Venmo account is paid: a typed one is
   /// only somebody's word for it. Cleared when the handle goes.
@@ -84,10 +84,10 @@ model User {
 }
 
 model Organization {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
-  status    String   @default("active") // active | suspended
+  id                       String    @id @default(cuid())
+  name                     String
+  slug                     String    @unique
+  status                   String    @default("active") // active | suspended
   /// An https URL where S3 is configured, and a `data:` URI where it is not.
   ///
   /// MediumText because of the second one. The default VARCHAR(191) fits a URL
@@ -95,7 +95,7 @@ model Organization {
   /// actually write — every upload on a deployment without a bucket threw on
   /// the column, which is why no logo has ever appeared in local development.
   /// Base64 of the 2 MB upload cap is about 2.7 MB, inside MediumText's 16.
-  logoUrl   String?  @db.MediumText
+  logoUrl                  String?   @db.MediumText
   /// A platform admin allows this org binding indemnification (Plan 51): the
   /// lists are licensed. Off, the org's own web and iPad switches are off and
   /// hidden, and every lookup is refused.
@@ -105,13 +105,13 @@ model Organization {
   /// The month and day each season starts, as `MM-DD` (Plan 55 D12). A season
   /// runs from here to the day before it next year, and is named by the years
   /// it spans. Never February 29: a season has to start every year.
-  seasonCutover String @default("07-01") @db.VarChar(5)
+  seasonCutover            String    @default("07-01") @db.VarChar(5)
   /// The PIN that unlocks settings and the mode on every one of the org's
   /// tablets (Plan 56 D5). Four digits; null leaves those screens unguarded.
   /// Replaces the two module PINs, which it was seeded from.
-  tabletPin     String? @db.VarChar(4)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  tabletPin                String?   @db.VarChar(4)
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
 
   memberships     Membership[]
   orgModules      OrgModule[]
@@ -133,6 +133,7 @@ model Organization {
   timeClockEvents   TimeClockEvent[]
   timeEntries       TimeEntry[]
   timeClockSettings TimeClockSettings?
+  specialEvents     SpecialEvent[]
 }
 
 /// The person, to an organisation. The single org-scoped person record: roles
@@ -147,10 +148,10 @@ model Membership {
   /// Delta-sync watermark covering User + Membership + profiles. Deliberately
   /// NOT `@updatedAt`: a rename on User must bump it, which Prisma cannot do.
   /// Maintained by MembershipTouchService.
-  updatedAt DateTime  @default(now())
+  updatedAt    DateTime  @default(now())
   /// Soft removal. Memberships are never hard-deleted — offline devices need
   /// the tombstone to learn that someone left the roster.
-  deletedAt DateTime?
+  deletedAt    DateTime?
   /// When this member was last emailed an invite to sign in, if ever. Only a
   /// sent email counts, not one suppressed or refused.
   inviteSentAt DateTime?
@@ -271,22 +272,22 @@ model OrgModule {
 }
 
 model Device {
-  id         String    @id @default(cuid())
-  orgId      String
-  name       String
-  clientId   String    @unique
-  secretHash String
+  id          String    @id @default(cuid())
+  orgId       String
+  name        String
+  clientId    String    @unique
+  secretHash  String
   /// Authorises the device on its own. There is no per-device permission set —
   /// a device's job is its role.
-  role       String    @db.VarChar(100)
-  lastSeenAt DateTime?
+  role        String    @db.VarChar(100)
+  lastSeenAt  DateTime?
   /// When the device last traded its client secret for a token. Only the
   /// current secret can, so one after a code was issued means that code was
   /// used: what "set up" waits for (an old iPad still on its token keeps
   /// moving `lastSeenAt`, not this).
   lastTokenAt DateTime?
-  createdBy  String?
-  createdAt  DateTime  @default(now())
+  createdBy   String?
+  createdAt   DateTime  @default(now())
 
   /// Last reported state of a bridge's BLE link to its printer: ready | down.
   /// Null for every other kind of device, and for a bridge that has not yet
@@ -303,16 +304,16 @@ model Device {
   /// A dead printer is noticed within one label. A dead scanner is noticed when
   /// somebody realises nothing has been scanned for twenty minutes, which is
   /// why these are worth carrying at all.
-  scannerLink    String?   @db.VarChar(16)
-  scannerLinkAt  DateTime?
+  scannerLink        String?   @db.VarChar(16)
+  scannerLinkAt      DateTime?
   /// Percent, read from the scanner's own `180F`/`2A19` on connect — so it is
   /// stale between reconnects and means "last known", the way a `ready` that
   /// arrived an hour ago does.
-  scannerBattery Int?
+  scannerBattery     Int?
   /// Scans taken but not yet accepted by us. The one number that says scanning
   /// is happening and going nowhere: a `ready` link with a depth climbing off
   /// zero is an operator working normally whose work is not landing.
-  scanQueueDepth Int?
+  scanQueueDepth     Int?
   /// How often this device sends telemetry, in seconds; null is the firmware's
   /// default of 300. Turned up for one bridge during an investigation, without
   /// reflashing it. Kept within 60–3600, which the firmware clamps to anyway.
@@ -327,18 +328,22 @@ model Device {
   /// on `CheckinStation` because a counter has exactly one attendant tablet.
   resortId String?
 
-  org             Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  org             Organization      @relation(fields: [orgId], references: [id], onDelete: Cascade)
   /// SetNull, not Cascade: retiring a resort must not delete the hardware
   /// standing in it. The tablet stays, unbound, and can be pointed somewhere
   /// else.
-  resort          Resort?         @relation(fields: [resortId], references: [id], onDelete: SetNull)
-  attendedStation CheckinStation? @relation("StationAttendant")
+  resort          Resort?           @relation(fields: [resortId], references: [id], onDelete: SetNull)
+  /// The special event this terminal tags its clock-ins with, beside its resort
+  /// (Plan 62 R6). Null when it tags nothing; retiring the event clears it.
+  specialEventId  String?
+  specialEvent    SpecialEvent?     @relation(fields: [specialEventId], references: [id], onDelete: SetNull)
+  attendedStation CheckinStation?   @relation("StationAttendant")
   /// The stations this bridge prints for: one self-service station, or any
   /// number of staffed ones (Plan 27). Never a mix — see `StationService`.
-  bridgedStations CheckinStation[] @relation("StationBridge")
+  bridgedStations CheckinStation[]  @relation("StationBridge")
   /// The printer this bridge drives. Only a bridge ever has one.
-  bridgedPrinter  SwapPrinter?    @relation("BridgedPrinter")
-  bridgedScanner  SwapScanner?    @relation("BridgedScanner")
+  bridgedPrinter  SwapPrinter?      @relation("BridgedPrinter")
+  bridgedScanner  SwapScanner?      @relation("BridgedScanner")
   telemetry       DeviceTelemetry[]
   outages         DeviceOutage[]
 
@@ -415,17 +420,17 @@ model SquareConfig {
 }
 
 model SkiSwap {
-  id                   String   @id @default(cuid())
-  orgId                String
-  title                String
-  squareCategoryId     String
-  locationId           String   @default("") // Square Location ID for inventory ops
-  active               Boolean  @default(false)
-  skuPrefix            String
+  id                       String   @id @default(cuid())
+  orgId                    String
+  title                    String
+  squareCategoryId         String
+  locationId               String   @default("") // Square Location ID for inventory ops
+  active                   Boolean  @default(false)
+  skuPrefix                String
   /// Mirror of skuPrefix, written only while the swap is active. MySQL allows
   /// many NULLs in a unique index, so inactive swaps never collide — which is
   /// what stops two live swaps issuing the same SKU.
-  activeSkuPrefix      String?
+  activeSkuPrefix          String?
   /// How items come in, said positively, per place (Plan 34). Two ways: a
   /// legacy ticket, already on the gear from the old stockpile, or a print
   /// ticket, a tag printed here. Two places: staff check-in (the iPad) and the
@@ -434,60 +439,60 @@ model SkiSwap {
   /// Each place takes at least one way; the server refuses a swap where a place
   /// takes neither. Legacy tickets anywhere also means ticket blocks can be
   /// issued to business sellers.
-  allowLegacyCheckin   Boolean  @default(false)
-  allowLegacyWeb       Boolean  @default(false)
-  allowPrintCheckin    Boolean  @default(true)
-  allowPrintWeb        Boolean  @default(true)
+  allowLegacyCheckin       Boolean  @default(false)
+  allowLegacyWeb           Boolean  @default(false)
+  allowPrintCheckin        Boolean  @default(true)
+  allowPrintWeb            Boolean  @default(true)
   /// Whether the staff iPad prints a helper label to go with each legacy
   /// ticket at check-in. The iPad decides what one is and prints it itself;
   /// the server keeps the switch. Only with `allowLegacyCheckin`, and cleared
   /// when that goes off.
-  printLegacyHelperLabels Boolean @default(false)
+  printLegacyHelperLabels  Boolean  @default(false)
   /// Price tags printed each time an item's tag is printed, 1 to 3.
   ///
   /// Per swap rather than per org: one swap's tags go on skis that get a tag
   /// at each end, another's on a single hang tag. It used to be an org setting
   /// (`SkiSwapSettings`), and each swap took that value when it moved here.
-  labelsPerItem        Int      @default(1)
+  labelsPerItem            Int      @default(1)
   /// The swap's public address, `<org>/<slug>/status` (Plan 33). Derived from
   /// the title like `skuPrefix`, lowercased, once; a rename doesn't move it.
-  slug                 String
+  slug                     String
   /// Unauthenticated SKU Lookup: anyone may check one SKU's status.
-  skuLookupEnabled     Boolean  @default(false)
+  skuLookupEnabled         Boolean  @default(false)
   /// Unauthenticated Seller Status: the email and last-4 lookup, and `/s/`.
-  sellerLookupEnabled  Boolean  @default(false)
+  sellerLookupEnabled      Boolean  @default(false)
   /// Authenticated Seller Status: an individual seller here may sign in.
-  sellerLoginEnabled   Boolean  @default(false)
+  sellerLoginEnabled       Boolean  @default(false)
   /// What a seller's receipt is (Plan 36): ITEMIZED, STATUS_ONLY or NONE.
-  receiptMode          String   @default("ITEMIZED")
+  receiptMode              String   @default("ITEMIZED")
   /// An itemized receipt's columns. SKU or name must stay on (D7).
-  receiptShowSku       Boolean  @default(true)
-  receiptShowName      Boolean  @default(true)
-  receiptShowPrice     Boolean  @default(true)
+  receiptShowSku           Boolean  @default(true)
+  receiptShowName          Boolean  @default(true)
+  receiptShowPrice         Boolean  @default(true)
   /// Which status page a receipt links to: NONE, SKU_LOOKUP, SELLER_STATUS or
   /// SELLER_LOGIN. Resolved when the receipt is shown; a page that's since
   /// been turned off gives no link (D2).
-  receiptLink          String   @default("NONE")
+  receiptLink              String   @default("NONE")
   /// Whether receipts are printed at all, and on which stock: 62x100 or 50x30.
-  receiptPrintEnabled  Boolean  @default(true)
-  receiptPaperSize     String   @default("62x100")
+  receiptPrintEnabled      Boolean  @default(true)
+  receiptPaperSize         String   @default("62x100")
   /// Optional fine print for the email and receipt page: sanitized HTML (D13).
-  receiptFinePrintEnabled Boolean @default(false)
-  receiptFinePrint     String?  @db.Text
+  receiptFinePrintEnabled  Boolean  @default(false)
+  receiptFinePrint         String?  @db.Text
   /// IANA zone the swap happens in: receipts give their times in it.
-  timeZone             String   @default("America/New_York")
+  timeZone                 String   @default("America/New_York")
   /// Square categories whose sales are never this swap's (Plan 48 D7), e.g.
   /// the patrol's swag: Sales check doesn't list them. A JSON array of ids.
   ignoredSquareCategoryIds Json?
-  createdBy            String?
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  createdBy                String?
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
 
-  org          Organization        @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  items        SwapItem[]
-  skuCounters  SwapSkuCounter[]
-  receipts     Receipt[]
-  payoutRuns   PayoutRun[]
+  org              Organization           @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  items            SwapItem[]
+  skuCounters      SwapSkuCounter[]
+  receipts         Receipt[]
+  payoutRuns       PayoutRun[]
   diagnosticRuns   SwapDiagnosticRun[]
   diagnosticHidden SwapDiagnosticHidden[]
   saleDecisions    SwapSaleDecision[]
@@ -524,17 +529,17 @@ model SellerProfile {
   /// Replaces the old `type` enum, so the two can no longer contradict.
   businessName String?
 
-  deletedAt DateTime?
+  deletedAt    DateTime?
   /// The seller this one was merged into (Plan 57), when it was, and by whom.
   /// A merged seller is also `deletedAt`. Writes naming it go to the kept one,
   /// so an iPad's offline queue and old receipt links still land.
   mergedIntoId String?
   mergedAt     DateTime?
   mergedBy     String?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
-  membership       Membership          @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  membership       Membership    @relation(fields: [membershipId], references: [id], onDelete: Cascade)
   swapItems        SwapItem[]
   assignedPrinters SwapPrinter[]
   receipts         Receipt[]
@@ -569,17 +574,17 @@ model SwapItem {
   originalQuantity Int
 
   // Square sync state — null when Square is not configured
-  squareItemId      String?
-  squareVariationId String?
-  lastSyncedAt      DateTime?
+  squareItemId          String?
+  squareVariationId     String?
+  lastSyncedAt          DateTime?
   /// Who is creating this item in Square right now (Plan 47). Taken in one
   /// statement before a create, so two paths can't both create it; cleared
   /// when `squareItemId` is written or the create fails. One older than two
   /// minutes was abandoned (a crash mid-create) and may be taken over.
   squareCreateClaim     String?   @db.VarChar(40)
   squareCreateClaimedAt DateTime?
-  donateProceeds    Boolean   @default(false)
-  hasPrintedTag     Boolean   @default(false)
+  donateProceeds        Boolean   @default(false)
+  hasPrintedTag         Boolean   @default(false)
 
   /// When a staff member accepted this item onto the floor.
   ///
@@ -599,13 +604,13 @@ model SwapItem {
   /// Picked up by its seller, unsold (Plan 43; "pickup" since Plan 50). A state
   /// of a live item, not a delete: it stays on the seller's record and on the
   /// iPads. A picked-up item is out of Square, so it can't ring up after it has gone home.
-  pickedUpAt    DateTime?
+  pickedUpAt     DateTime?
   /// Whoever marked it picked up: a user id, or a device id when an iPad did.
-  pickedUpBy    String?   @db.VarChar(191)
+  pickedUpBy     String?   @db.VarChar(191)
   /// Their name as it was then, for "Already picked up by Pat" without a lookup.
-  pickedUpByName String?  @db.VarChar(191)
+  pickedUpByName String?   @db.VarChar(191)
   /// How many went back: the quantity less any sold. 1 for nearly every item.
-  pickedUpUnits Int?
+  pickedUpUnits  Int?
 
   /// The CATEGORY node this item was described under. Null for an item created
   /// by an importer that only had a name (Plan 19 D12).
@@ -727,15 +732,15 @@ model SwapScanner {
 /// between. The station is the layer that survives replacing either piece of
 /// hardware beneath it, which is why it owns the SKU namespace character.
 model CheckinStation {
-  id    String @id @default(cuid())
-  orgId String
+  id       String  @id @default(cuid())
+  orgId    String
   /// Human label — "Station 3".
-  name  String
+  name     String
   /// One character. The SKU namespace for everything checked in here, staffed
   /// or self-service, and however the tag was printed. The only consumer of
   /// the pool. A retired station keeps its letter as history; the letter is
   /// free again once no running swap has SKUs under it.
-  code  String @db.VarChar(1)
+  code     String  @db.VarChar(1)
   /// `code` while the station is live, null once retired: the same trick
   /// `SkiSwap.activeSkuPrefix` uses, since MySQL has no partial unique index.
   /// It's what stops two live stations sharing a letter.
@@ -841,8 +846,8 @@ model SwapSkuCounter {
 }
 
 model SkiSwapSettings {
-  id            String @id @default(cuid())
-  orgId         String @unique
+  id    String @id @default(cuid())
+  orgId String @unique
 
   /// Whether a self check-in item waits for a staff member to scan it before
   /// it can be sold. Off by default: an org that has not asked for the extra
@@ -1027,9 +1032,9 @@ model TaxonomyNode {
   sameDetailsAs  TaxonomyNode?  @relation("TaxonomySameDetails", fields: [sameDetailsAsId], references: [id], onDelete: SetNull)
   sameDetailsFor TaxonomyNode[] @relation("TaxonomySameDetails")
 
-  itemCategories    SwapItem[]          @relation("ItemCategory")
-  itemAttributeUses SwapItemAttribute[] @relation("AttributeNode")
-  itemValueUses     SwapItemAttribute[] @relation("ValueNode")
+  itemCategories    SwapItem[]               @relation("ItemCategory")
+  itemAttributeUses SwapItemAttribute[]      @relation("AttributeNode")
+  itemValueUses     SwapItemAttribute[]      @relation("ValueNode")
   /// The seasons this binding model was on an indemnified list (Plan 44).
   indemnifications  BindingIndemnification[]
 
@@ -1084,11 +1089,11 @@ model Resort {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
-  org     Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  org         Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
   timeEntries TimeEntry[]
   events      TimeClockEvent[]
   /// The terminals standing at this resort. Several is normal.
-  devices Device[]
+  devices     Device[]
 
   @@index([orgId, deletedAt])
   @@index([orgId, updatedAt])
@@ -1116,50 +1121,73 @@ model PatrollerProfile {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
-  membership Membership       @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  membership  Membership       @relation(fields: [membershipId], references: [id], onDelete: Cascade)
   timeEntries TimeEntry[]
   events      TimeClockEvent[]
 }
 
 model TimeClockEvent {
-  id          String   @id
-  orgId       String
-  resortId    String
-  patrollerId String
-  deviceId    String?
-  type        String
-  dutyType    String?
-  dutyNote    String?  @db.VarChar(120)
-  source      String   @default("device")
-  occurredAt  DateTime
-  recordedAt  DateTime @default(now())
-  clockSkewMs Int?
+  id             String    @id
+  orgId          String
+  resortId       String
+  patrollerId    String
+  deviceId       String?
+  type           String
+  dutyType       String?
+  dutyNote       String?   @db.VarChar(120)
+  source         String    @default("device")
+  occurredAt     DateTime
+  recordedAt     DateTime  @default(now())
+  clockSkewMs    Int?
   /// applied | duplicate | orphan | anomalous | rejected | voided. `voided` is
   /// a close an admin set aside by reopening its shift (Plan 55 D2): kept, so a
   /// retry of the same id cannot close the shift again, and left out of the fold.
-  status      String   @default("applied")
-  statusNote  String?
+  status         String    @default("applied")
+  statusNote     String?
   /// The resort the submitting device was bound to when this arrived (Plan 55
   /// D4). Recorded, never enforced: an event queued before a terminal moved is
   /// still a real clock-in.
   deviceResortId String?
   /// The shift a clock-out names (Plan 59 R3), and the shift a duplicate
   /// clock-in kept by a staff edit still belongs to (R2, E26).
-  entryId     String?
+  entryId        String?
   /// A server sweep's sweep moment: where the fold places it (Plan 59 R4).
-  sweepAt     DateTime?
+  sweepAt        DateTime?
   /// Where a patroller's own event was sent from (iOS Plan 44 D8). Never required.
-  latitude    Float?
-  longitude   Float?
-  accuracyM   Float?
+  latitude       Float?
+  longitude      Float?
+  accuracyM      Float?
+  /// The special event a clock-in is tagged with (Plan 62 R2). Never on a clock-out.
+  specialEventId String?
 
-  org       Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  resort    Resort           @relation(fields: [resortId], references: [id])
-  patroller PatrollerProfile @relation(fields: [patrollerId], references: [id])
+  org          Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  resort       Resort           @relation(fields: [resortId], references: [id])
+  patroller    PatrollerProfile @relation(fields: [patrollerId], references: [id])
+  specialEvent SpecialEvent?    @relation(fields: [specialEventId], references: [id])
 
   @@index([orgId, patrollerId, occurredAt])
   @@index([orgId, status])
   @@index([resortId])
+}
+
+/// A special event: a tag a time entry may carry beside its resort (Plan 62).
+/// Belongs to the org, at no resort. Names are unique among current events,
+/// which the code checks: MySQL has no partial unique index.
+model SpecialEvent {
+  id        String    @id @default(cuid())
+  orgId     String
+  name      String    @db.VarChar(80)
+  /// Set when staff retire it: hidden from pickers, kept on entries (R5).
+  retiredAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  org         Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  timeEntries TimeEntry[]
+  events      TimeClockEvent[]
+  devices     Device[]
+
+  @@index([orgId, retiredAt])
 }
 
 /// One clock-in and its clock-out (Plan 58). "Shift" is kept for scheduling.
@@ -1182,21 +1210,24 @@ model TimeEntry {
   /// Set when a replay no longer produces this shift (Plan 55 D6). A delta
   /// carries it so a device drops its copy; screens and reports never see it.
   deletedAt      DateTime?
+  /// Taken from the opening clock-in by the fold (Plan 62 R2).
+  specialEventId String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  org       Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  resort    Resort           @relation(fields: [resortId], references: [id])
-  patroller PatrollerProfile @relation(fields: [patrollerId], references: [id])
+  org          Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  resort       Resort           @relation(fields: [resortId], references: [id])
+  patroller    PatrollerProfile @relation(fields: [patrollerId], references: [id])
+  specialEvent SpecialEvent?    @relation(fields: [specialEventId], references: [id])
 
   @@index([orgId, resortId, status])
+  @@index([orgId, specialEventId])
   @@index([orgId, updatedAt])
   /// The delta walk's order (Plan 55 D7).
   @@index([orgId, updatedAt, id])
   @@index([orgId, patrollerId, status])
   @@index([resortId])
   @@index([patrollerId])
-
   @@map("TimeClockShift")
 }
 
@@ -1471,15 +1502,15 @@ model ReceiptDelivery {
 /// Shaped like `SquareConfig` deliberately — same encryption, same
 /// never-read-back secret, same audit row on every write.
 model PayPalConfig {
-  id             String @id
-  orgId          String @unique
-  clientId       String @db.Text
+  id              String  @id
+  orgId           String  @unique
+  clientId        String  @db.Text
   /// AES-256-GCM JSON: { iv, tag, ct }. Never returned by any endpoint.
-  clientSecretEnc String @db.Text
+  clientSecretEnc String  @db.Text
   /// "sandbox" | "live"
-  environment    String @default("sandbox") @db.VarChar(8)
+  environment     String  @default("sandbox") @db.VarChar(8)
   /// The webhook id registered with PayPal, needed to verify a delivery.
-  webhookId      String?
+  webhookId       String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1631,12 +1662,12 @@ model PayoutLineItem {
 /// Recorded like `ReceiptDelivery`: a suppressed nudge is not a sent one, and a
 /// row per attempt is what stops day 7 being sent twice.
 model PayoutNotice {
-  id     String @id
-  lineId String
+  id          String  @id
+  lineId      String
   /// Which nudge this was: 7 or 21 days after the payout went unclaimed.
-  dayMark Int
+  dayMark     Int
   /// EMAIL | SMS
-  channel     String @db.VarChar(8)
+  channel     String  @db.VarChar(8)
   destination String
   /// SENT | SUPPRESSED | FAILED
   status      String  @db.VarChar(12)
@@ -1685,34 +1716,34 @@ model LimitUsage {
 /// columns beside it are copied out of the body for querying, and are null
 /// wherever the body left a value out or sent it with the wrong type.
 model DeviceTelemetry {
-  id               String   @id @default(cuid())
-  deviceId         String
+  id              String   @id @default(cuid())
+  deviceId        String
   /// Our clock. The device only counts from boot.
-  receivedAt       DateTime @default(now())
-  body             Json
+  receivedAt      DateTime @default(now())
+  body            Json
   /// Known fields that arrived with the wrong type, by path. Kept as sent in
   /// `body`; left out of the columns.
-  malformedFields  Json?
+  malformedFields Json?
 
-  v                Int?
-  firmwareVersion  String?  @db.VarChar(64)
-  board            String?  @db.VarChar(64)
-  bootCount        Int?
-  resetReason      String?  @db.VarChar(32)
-  uptimeMs         BigInt?
+  v                  Int?
+  firmwareVersion    String?   @db.VarChar(64)
+  board              String?   @db.VarChar(64)
+  bootCount          Int?
+  resetReason        String?   @db.VarChar(32)
+  uptimeMs           BigInt?
   /// `receivedAt - uptimeMs`: when this boot happened, by our clock.
-  bootAt           DateTime?
+  bootAt             DateTime?
   /// Boots since this device's previous report — usually 0; 1 on the first
   /// report after a reboot; more when reports were missed during a crash loop.
-  bootsSincePrevious Int    @default(0)
+  bootsSincePrevious Int       @default(0)
   /// A new boot whose reason was a crash or a power fault. See `UNPLANNED_RESETS`.
-  unplannedReboot  Boolean  @default(false)
-  memFree          Int?
-  memLargestBlock  Int?
-  memMinFreeEver   Int?
-  psram            Boolean?
-  wifiRssi         Int?
-  printerLink      String?  @db.VarChar(16)
+  unplannedReboot    Boolean   @default(false)
+  memFree            Int?
+  memLargestBlock    Int?
+  memMinFreeEver     Int?
+  psram              Boolean?
+  wifiRssi           Int?
+  printerLink        String?   @db.VarChar(16)
 
   device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
@@ -1891,24 +1922,24 @@ model SwapExchange {
 /// Square's sales wherever they're attributed to items, so it counts as sold
 /// everywhere and its seller is paid the list price.
 model SwapComp {
-  id          String    @id @default(cuid())
-  swapId      String
-  orgId       String
-  itemId      String
-  units       Int       @default(1)
+  id         String    @id @default(cuid())
+  swapId     String
+  orgId      String
+  itemId     String
+  units      Int       @default(1)
   /// The item's list price when comped, per unit: what the seller is owed on.
-  priceCents  Int
+  priceCents Int
   /// OUTSIDE (paid outside Square) | NOT_FOUND (sold, no sale found) | LOST
   /// (lost or damaged) | OTHER.
-  reason      String    @db.VarChar(12)
-  note        String    @db.Text
-  compedBy    String?
-  compedAt    DateTime  @default(now())
-  undoneBy    String?
-  undoneAt    DateTime?
-  undoNote    String?   @db.Text
+  reason     String    @db.VarChar(12)
+  note       String    @db.Text
+  compedBy   String?
+  compedAt   DateTime  @default(now())
+  undoneBy   String?
+  undoneAt   DateTime?
+  undoNote   String?   @db.Text
   /// The comp's id while it counts, null once undone (as SwapExchange's).
-  liveKey     String?   @db.VarChar(40)
+  liveKey    String?   @db.VarChar(40)
 
   swap SkiSwap @relation(fields: [swapId], references: [id], onDelete: Cascade)
 
@@ -2006,28 +2037,28 @@ enum BindingIndemnificationSource {
 /// Seasons accumulate: nothing is overwritten by the next import, so "last
 /// listed 2023-24" is answerable and an answer can be traced to a page.
 model BindingIndemnification {
-  id         String                       @id @default(cuid())
-  nodeId     String
-  programKey String                       @db.VarChar(40)
+  id          String                       @id @default(cuid())
+  nodeId      String
+  programKey  String                       @db.VarChar(40)
   /// "2025-26". Sorts as text.
-  season     String                       @db.VarChar(7)
-  status     BindingIndemnificationStatus @default(LISTED)
+  season      String                       @db.VarChar(7)
+  status      BindingIndemnificationStatus @default(LISTED)
   /// Which of the maker's lines listed it. All false when the list didn't say.
-  retail     Boolean                      @default(false)
-  rental     Boolean                      @default(false)
-  demo       Boolean                      @default(false)
+  retail      Boolean                      @default(false)
+  rental      Boolean                      @default(false)
+  demo        Boolean                      @default(false)
   /// Still in the maker's current line, or an older model still covered.
   /// Null when the list didn't distinguish.
   currentLine Boolean?
   /// Marker's "Non ISO Certified" column: touring bindings, still indemnified.
-  nonIso     Boolean                      @default(false)
-  source     BindingIndemnificationSource
+  nonIso      Boolean                      @default(false)
+  source      BindingIndemnificationSource
   /// "Combined list p.35", "Marker retail sheet".
-  sourceRef  String?                      @db.VarChar(191)
-  note       String?                      @db.VarChar(500)
-  importId   String?
-  createdAt  DateTime                     @default(now())
-  updatedAt  DateTime                     @updatedAt
+  sourceRef   String?                      @db.VarChar(191)
+  note        String?                      @db.VarChar(500)
+  importId    String?
+  createdAt   DateTime                     @default(now())
+  updatedAt   DateTime                     @updatedAt
 
   /// Restrict: an entry is a use of the node, as an item's answer is (D9).
   node    TaxonomyNode                  @relation(fields: [nodeId], references: [id], onDelete: Restrict)

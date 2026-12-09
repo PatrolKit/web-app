@@ -5,10 +5,11 @@ import { api } from '../../lib/api';
 import type { TimeEntryResponse } from '../../lib/api.types';
 import type { TimeTrackingContext } from './TimeTrackingLayout';
 import {
-  DUTY_TYPES, DutyBadge, PeriodPicker, elapsedLabel, formatDateTime, fromLocalInput, periodParams, toLocalInput,
+  DUTY_TYPES, DutyBadge, PeriodPicker, elapsedLabel, useSpecialEvents, formatDateTime, fromLocalInput, periodParams, toLocalInput,
   type Period,
 } from './shared';
 import { TimeEntryHistoryDialog } from './TimeEntryHistoryDialog';
+import { eventChoices } from './addTimeEntry';
 import AddTimeEntryDialog from './AddTimeEntryDialog';
 import DeleteTimeEntryDialog from './DeleteTimeEntryDialog';
 
@@ -24,6 +25,7 @@ export default function TimeEntriesPage() {
 
   const [view, setView] = useState<View>('stillOpen');
   const [resortId, setResortId] = useState('');
+  const [specialEventId, setSpecialEventId] = useState('');
   const [dutyType, setDutyType] = useState('');
   const [chosen, setChosen] = useState<Period | null>(null);
   const [page, setPage] = useState(0);
@@ -44,6 +46,8 @@ export default function TimeEntriesPage() {
     queryKey: ['time-clock/seasons', orgId],
     queryFn: () => api.timeClock.seasons(orgId),
   });
+  // Retired ones too: a filter may look for them, and an entry may still carry one (Plan 62).
+  const events = useSpecialEvents(orgId, true);
 
   // The current season until someone picks something else (D12). "Still open" ignores the
   // period: an entry nobody closed is worth seeing whenever it started.
@@ -51,6 +55,7 @@ export default function TimeEntriesPage() {
     chosen ?? (seasons ? { kind: 'season', startYear: seasons.current.startYear } : null);
   const params = {
     resortId: resortId || undefined,
+    specialEventId: specialEventId || undefined,
     dutyType: dutyType || undefined,
     ...(view === 'stillOpen' ? { status: 'open', pastSweep: true } : periodParams(period)),
     ...(view === 'needsReview' ? { flagged: true } : {}),
@@ -98,6 +103,7 @@ export default function TimeEntriesPage() {
         clockOutAt: edited.clockOutAt,
         dutyType: edited.dutyType,
         dutyNote: edited.dutyNote,
+        specialEventId: edited.specialEventId,
       },
     });
   }
@@ -121,6 +127,12 @@ export default function TimeEntriesPage() {
           <option value="">All resorts</option>
           {resorts.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </select>
+        {events.length > 0 && (
+          <select className={inputClass} value={specialEventId} onChange={(e) => reset(setSpecialEventId)(e.target.value)}>
+            <option value="">All events</option>
+            {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.name}{ev.retiredAt ? ' (retired)' : ''}</option>)}
+          </select>
+        )}
         <select className={inputClass} value={dutyType} onChange={(e) => reset(setDutyType)(e.target.value)}>
           <option value="">All duties</option>
           {DUTY_TYPES.map((d) => <option key={d} value={d} className="capitalize">{d}</option>)}
@@ -178,7 +190,21 @@ export default function TimeEntriesPage() {
                       </button>
                     )}
                   </td>
-                  <td className="py-2 text-gray-400">{entry.resortName}</td>
+                  <td className="py-2 text-gray-400">
+                    {entry.resortName}
+                    {isEditing ? (
+                      <select aria-label="Event" className={`${inputClass} block mt-1`} value={editing.specialEventId ?? ''}
+                        onChange={(e) => {
+                          const ev = events.find((x) => x.id === e.target.value);
+                          setEditing({ ...editing, specialEventId: ev?.id ?? null, specialEventName: ev?.name ?? null });
+                        }}>
+                        <option value="">No event</option>
+                        {eventChoices(events, entry.specialEventId).map((ev) => <option key={ev.id} value={ev.id}>{ev.name}</option>)}
+                      </select>
+                    ) : entry.specialEventName && (
+                      <span className="block mt-0.5 text-xs text-purple-300">{entry.specialEventName}</span>
+                    )}
+                  </td>
                   <td className="py-2">
                     {isEditing ? (
                       <select className={inputClass} value={editing.dutyType}
@@ -263,6 +289,7 @@ export default function TimeEntriesPage() {
                       clockOutAt: null,
                       dutyType: reopening.dutyType,
                       dutyNote: reopening.dutyNote,
+                      specialEventId: reopening.specialEventId,
                     },
                   });
                 }}

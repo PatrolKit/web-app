@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NOTE, TimeClockFoldService, writeAdminClose } from './fold.service';
 import { TimeClockSweepService } from './sweep.service';
+import { SpecialEventService } from './special-event.service';
 import { sweepAt } from './sweep.util';
 import { syncedAtFrom, TX_OPTIONS } from './sync.util';
 import { displayName } from '../common/util/person';
@@ -21,6 +22,7 @@ import type {
 export const ENTRY_INCLUDE = {
   resort: { select: { name: true, timeZone: true } },
   patroller: { include: { membership: { select: { user: true } } } },
+  specialEvent: { select: { name: true } },
 } as const;
 
 type EntryWithRelations = Prisma.TimeEntryGetPayload<{ include: typeof ENTRY_INCLUDE }>;
@@ -35,6 +37,7 @@ type Correction = {
   clockOutAt?: string | null;
   dutyType?: string;
   dutyNote?: string | null;
+  specialEventId?: string | null;
 };
 
 @Injectable()
@@ -43,6 +46,7 @@ export class TimeEntryService {
     private readonly prisma: PrismaService,
     private readonly foldService: TimeClockFoldService,
     private readonly sweepService: TimeClockSweepService,
+    private readonly specialEvents: SpecialEventService,
   ) {}
 
   /**
@@ -149,6 +153,7 @@ export class TimeEntryService {
   private async whereOf(orgId: string, q: TimeEntryListQuery): Promise<Prisma.TimeEntryWhereInput> {
     const where: Prisma.TimeEntryWhereInput = { orgId, deletedAt: null };
     if (q.resortId) where.resortId = q.resortId;
+    if (q.specialEventId) where.specialEventId = q.specialEventId;
     if (q.dutyType) where.dutyType = q.dutyType;
     if (q.status) where.status = q.status;
     if (q.flagged !== undefined) where.flagged = q.flagged;
@@ -229,6 +234,8 @@ export class TimeEntryService {
     if (dutyNote && dutyType !== 'other') {
       throw new BadRequestException("A duty note is only allowed when the duty type is 'other'");
     }
+    const specialEventId = data.specialEventId !== undefined ? data.specialEventId : entry.specialEventId;
+    if (specialEventId && specialEventId !== entry.specialEventId) await this.specialEvents.assertIn(orgId, specialEventId);
     await this.assertNoOverlap(entry, newClockIn, newClockOut);
 
     // The close side moves only when the correction names it.
@@ -244,11 +251,12 @@ export class TimeEntryService {
         // The entry id is its clock-in event id (§5.6). Re-sourced only when the clock-in
         // itself changed, so a corrected clock-out still says the iPad recorded the start.
         const inChanged =
-          !sameInstant(newClockIn, entry.clockInAt) || dutyType !== entry.dutyType || dutyNote !== entry.dutyNote;
+          !sameInstant(newClockIn, entry.clockInAt) || dutyType !== entry.dutyType || dutyNote !== entry.dutyNote ||
+          specialEventId !== entry.specialEventId;
         if (inChanged) {
           await tx.timeClockEvent.update({
             where: { id: entry.id },
-            data: { occurredAt: newClockIn, source: 'admin', dutyType, dutyNote },
+            data: { occurredAt: newClockIn, source: 'admin', dutyType, dutyNote, specialEventId },
           });
         }
 
@@ -365,6 +373,7 @@ export class TimeEntryService {
     ]);
     if (!patroller) throw new NotFoundException('Patroller not found');
     if (!resort) throw new NotFoundException('Resort not found');
+    if (body.specialEventId) await this.specialEvents.assertIn(orgId, body.specialEventId);
 
     const clockIn = new Date(body.clockInAt);
     const clockOut = body.clockOutAt ? new Date(body.clockOutAt) : null;
@@ -410,6 +419,7 @@ export class TimeEntryService {
             type: 'clock_in',
             dutyType: body.dutyType,
             dutyNote: body.dutyNote ?? null,
+            specialEventId: body.specialEventId ?? null,
             source: 'admin',
             occurredAt: clockIn,
             statusNote: userId ? `Added by user ${userId}` : 'Added by an administrator',
@@ -519,6 +529,7 @@ export class TimeEntryService {
         type: e.type,
         dutyType: e.dutyType,
         dutyNote: e.dutyNote,
+        specialEventId: e.specialEventId,
         source: e.source,
         status: e.status,
         statusNote: e.statusNote,
@@ -614,13 +625,14 @@ async function keepDuplicates(
 /** What an audit row keeps of an entry: enough to say what a correction replaced. */
 function snapshot(s: {
   clockInAt: Date; clockOutAt: Date | null; dutyType: string; dutyNote: string | null;
-  status: string; closeReason: string | null; flagged: boolean;
+  specialEventId: string | null; status: string; closeReason: string | null; flagged: boolean;
 }) {
   return {
     clockInAt: s.clockInAt.toISOString(),
     clockOutAt: s.clockOutAt?.toISOString() ?? null,
     dutyType: s.dutyType,
     dutyNote: s.dutyNote,
+    specialEventId: s.specialEventId,
     status: s.status,
     closeReason: s.closeReason,
     flagged: s.flagged,
@@ -646,6 +658,8 @@ export function toResponse(s: EntryWithRelations): TimeEntryResponse {
     patrolLevel: s.patroller?.membership.user.patrolLevel ?? null,
     dutyType: s.dutyType,
     dutyNote: s.dutyNote,
+    specialEventId: s.specialEventId,
+    specialEventName: s.specialEvent?.name ?? null,
     clockInAt: s.clockInAt.toISOString(),
     clockOutAt: s.clockOutAt ? s.clockOutAt.toISOString() : null,
     status: s.status,

@@ -190,6 +190,16 @@ describe('foldEvents (Plan 59 §3)', () => {
     expect(entries).toEqual([expect.objectContaining({ id: 'a', flagged: false })]);
   });
 
+  it("tags a shift with its opening clock-in's special event, not a duplicate's (Plan 62 R2, R3)", () => {
+    const tagged = foldEvents([clockIn('a', '2026-01-10T13:00:00Z', { specialEventId: 'race' })]);
+    expect(tagged.entries[0].specialEventId).toBe('race');
+    const { entries } = foldEvents([
+      clockIn('a', '2026-01-10T13:00:00Z'),
+      clockIn('b', '2026-01-10T14:00:00Z', { specialEventId: 'race' }),
+    ]);
+    expect(entries).toEqual([expect.objectContaining({ id: 'a', specialEventId: null })]);
+  });
+
   it('lets a clock-out written before Plan 59, naming nothing, close the open shift', () => {
     const { entries } = foldEvents([clockIn('a', '2026-01-10T13:00:00Z'), clockOut('b', '2026-01-10T21:00:00Z')]);
     expect(entries[0]).toMatchObject({ status: 'closed', closeEventId: 'b' });

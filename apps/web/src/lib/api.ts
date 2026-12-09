@@ -1665,7 +1665,7 @@ export const api = {
     listEntries: (
       orgId: string,
       params: {
-        resortId?: string; status?: string; from?: string; to?: string; dutyType?: string;
+        resortId?: string; specialEventId?: string; status?: string; from?: string; to?: string; dutyType?: string;
         season?: number; flagged?: boolean; pastSweep?: boolean; skip?: number; take?: number;
       } = {},
     ) => {
@@ -1686,7 +1686,9 @@ export const api = {
     patchEntry: (
       orgId: string,
       entryId: string,
-      data: { clockInAt?: string; clockOutAt?: string | null; dutyType?: string; dutyNote?: string | null },
+      data: {
+        clockInAt?: string; clockOutAt?: string | null; dutyType?: string; dutyNote?: string | null; specialEventId?: string | null;
+      },
     ) =>
       request<import('./api.types').TimeEntryResponse>(`/orgs/${orgId}/time-clock/entries/${entryId}`, {
         method: 'PATCH', body: JSON.stringify(data),
@@ -1698,7 +1700,9 @@ export const api = {
     addEntry: (
       orgId: string,
       patrollerId: string,
-      data: { resortId: string; dutyType: string; dutyNote?: string | null; clockInAt: string; clockOutAt?: string },
+      data: {
+        resortId: string; dutyType: string; dutyNote?: string | null; specialEventId?: string | null; clockInAt: string; clockOutAt?: string;
+      },
     ) =>
       request<import('./api.types').TimeEntryResponse>(`/orgs/${orgId}/time-clock/patrollers/${patrollerId}/shifts`, {
         method: 'POST', body: JSON.stringify(data),
@@ -1706,9 +1710,20 @@ export const api = {
     /** Sets the entry's events aside and tombstones it; the audit log keeps it (Plan 61). */
     deleteEntry: (orgId: string, entryId: string) =>
       request<void>(`/orgs/${orgId}/time-clock/entries/${entryId}`, { method: 'DELETE' }),
+    /** Special events (Plan 62): current ones, or with `retired` all of them. */
+    specialEvents: (orgId: string, retired = false) =>
+      request<import('./api.types').SpecialEventResponse[]>(`/orgs/${orgId}/time-clock/special-events${retired ? '?retired=true' : ''}`),
+    createSpecialEvent: (orgId: string, name: string) =>
+      request<import('./api.types').SpecialEventResponse>(`/orgs/${orgId}/time-clock/special-events`, {
+        method: 'POST', body: JSON.stringify({ name }),
+      }),
+    patchSpecialEvent: (orgId: string, eventId: string, data: { name?: string; retired?: boolean }) =>
+      request<import('./api.types').SpecialEventResponse>(`/orgs/${orgId}/time-clock/special-events/${eventId}`, {
+        method: 'PATCH', body: JSON.stringify(data),
+      }),
 
     // Reports
-    hours: (orgId: string, params: { from?: string; to?: string; season?: number; resortId?: string; dutyType?: string } = {}) => {
+    hours: (orgId: string, params: { from?: string; to?: string; season?: number; resortId?: string; specialEventId?: string; dutyType?: string } = {}) => {
       const qs = new URLSearchParams();
       Object.entries(params).forEach(([k, v]) => { if (v) qs.set(k, String(v)); });
       const suffix = qs.toString() ? `?${qs}` : '';

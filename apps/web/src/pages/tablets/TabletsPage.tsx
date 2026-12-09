@@ -209,7 +209,7 @@ function TabletRow({
   const [draft, setDraft] = useState(tablet.name);
   const mode = tabletModeLabel(tablet.appMode);
   const app = appText(tablet);
-  const serves = [tablet.stationName, tablet.resortName].filter(Boolean) as string[];
+  const serves = [tablet.stationName, tablet.resortName, tablet.specialEventName && `Event: ${tablet.specialEventName}`].filter(Boolean) as string[];
 
   function save() {
     const name = draft.trim();

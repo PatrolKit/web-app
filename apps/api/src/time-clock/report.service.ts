@@ -17,6 +17,7 @@ export class TimeClockReportService {
       status: 'closed',
       clockOutAt: { not: null },
       ...(q.resortId ? { resortId: q.resortId } : {}),
+      ...(q.specialEventId ? { specialEventId: q.specialEventId } : {}),
       ...(q.dutyType ? { dutyType: q.dutyType } : {}),
     };
     if (q.from || q.to) {

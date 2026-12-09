@@ -12,7 +12,7 @@ describe('sync margin (Plan 60 S1)', () => {
       timeEntry: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
       $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
     };
-    const service = new TimeEntryService(prisma as never, {} as never, {} as never);
+    const service = new TimeEntryService(prisma as never, {} as never, {} as never, {} as never);
 
     // A fold stamps the row at T1 and commits 20s later; the walk starts at T2, in between.
     const stampedAt = new Date();

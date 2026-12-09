@@ -129,6 +129,8 @@ export const DeviceListItemSchema = z.object({
    */
   resortId: z.string().nullable(),
   resortName: z.string().nullable(),
+  /** The special event a time clock iPad tags its clock-ins with (Plan 62 R6). */
+  specialEventName: z.string().nullable(),
   /**
    * What a device running the PatrolKit device image last reported on its
    * bootstrap check-in. Null for every other kind of device, and for a display
@@ -230,6 +232,11 @@ export const DeviceMeResponseSchema = z.object({
   resort: z
     .object({ id: z.string(), name: z.string(), timeZone: z.string() })
     .nullable(),
+  /**
+   * The special event a time clock iPad tags its clock-ins with, beside its resort
+   * (Plan 62 R6). Null when it tags nothing, and once the event is retired (R5).
+   */
+  specialEvent: z.object({ id: z.string(), name: z.string() }).nullable(),
   sellerSiteUrl: z.string(),
   orgLogoUrl: z.string().nullable().optional(),
   /**
@@ -243,6 +250,9 @@ export const DeviceMeResponseSchema = z.object({
 
 /** A terminal moved between lodges, rebinding itself. */
 export const RebindDeviceSchema = z.object({ resortId: z.string().min(1) }).strict();
+
+/** A time clock iPad choosing the special event it tags clock-ins with, or none (Plan 62 R6). */
+export const SetDeviceSpecialEventSchema = z.object({ specialEventId: z.string().min(1).max(64).nullable() }).strict();
 
 /**
  * An admin placing a terminal, or taking it out of service.
@@ -293,6 +303,7 @@ export const UpdateDevicePinSchema = z
 
 export class ProvisionDeviceDto extends createZodDto(ProvisionDeviceSchema) {}
 export class RebindDeviceDto extends createZodDto(RebindDeviceSchema) {}
+export class SetDeviceSpecialEventDto extends createZodDto(SetDeviceSpecialEventSchema) {}
 export class BindResortDto extends createZodDto(BindResortSchema) {}
 export class RenameDeviceDto extends createZodDto(RenameDeviceSchema) {}
 export class UpdateDevicePinDto extends createZodDto(UpdateDevicePinSchema) {}

@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { PrismaService } from '../prisma/prisma.service';
 import { NOTE, TimeClockFoldService } from './fold.service';
 import { TimeClockSweepService } from './sweep.service';
+import { SpecialEventService } from './special-event.service';
 import { ENTRY_INCLUDE, toResponse } from './time-entry.service';
 import type { MemberClockEvent, MemberClockResult, TimeEntryResponse } from '../contracts/time-clock.contracts';
 
@@ -16,7 +17,14 @@ export class MemberClockService {
     private readonly prisma: PrismaService,
     private readonly foldService: TimeClockFoldService,
     private readonly sweepService: TimeClockSweepService,
+    private readonly specialEventService: SpecialEventService,
   ) {}
+
+  /** Current special events; only someone on the roster may ask (Plan 62 U4). */
+  async currentSpecialEvents(orgId: string, membershipId: string) {
+    await this.patrollerOf(orgId, membershipId);
+    return this.specialEventService.list(orgId, false);
+  }
 
   async shift(orgId: string, membershipId: string): Promise<{ entry: TimeEntryResponse | null }> {
     const patrollerId = await this.patrollerOf(orgId, membershipId);
@@ -58,6 +66,7 @@ export class MemberClockService {
     if (e.type === 'clock_in') {
       const resort = await this.prisma.resort.findFirst({ where: { id: e.resortId, orgId, deletedAt: null } });
       if (!resort) throw new NotFoundException('Resort not found');
+      if (e.specialEventId) await this.specialEventService.assertIn(orgId, e.specialEventId);
       const open = await this.openShift(orgId, patrollerId);
       if (open) {
         throw new ConflictException({
@@ -69,7 +78,8 @@ export class MemberClockService {
       await this.prisma.timeClockEvent.create({
         data: {
           id: e.id, orgId, resortId: resort.id, patrollerId, type: 'clock_in',
-          dutyType: e.dutyType, dutyNote: e.dutyNote ?? null, source: 'member', occurredAt: now, ...location,
+          dutyType: e.dutyType, dutyNote: e.dutyNote ?? null, specialEventId: e.specialEventId ?? null,
+          source: 'member', occurredAt: now, ...location,
         },
       });
     } else {
