@@ -70,6 +70,8 @@ export class SpecialEventService {
         await audit(tx, orgId, actor, 'time_clock.special_event.restored', id, { name });
       }
       if (name !== event.name) {
+        // Entries carry the name (specialEventName): touch them so the walk re-sends them.
+        await tx.timeEntry.updateMany({ where: { orgId, specialEventId: id }, data: { updatedAt: new Date() } });
         await audit(tx, orgId, actor, 'time_clock.special_event.renamed', id, { from: event.name, to: name });
       }
     });

@@ -92,6 +92,13 @@ async function cleanup(runId) {
     await prisma.membership.deleteMany({ where: { orgId: org.id, userId: { in: userIds } } });
     await prisma.device.deleteMany({ where: { orgId: org.id, name: { startsWith: tag(runId) } } });
     await prisma.resort.deleteMany({ where: { id: { in: resortIds } } });
+    // Special events a run creates are named with its tag, like its resorts (Plan 62).
+    const events = await prisma.specialEvent.findMany({ where: { orgId: org.id, name: { startsWith: tag(runId) } }, select: { id: true } });
+    const eventIds = events.map((e) => e.id);
+    await prisma.timeClockEvent.updateMany({ where: { specialEventId: { in: eventIds } }, data: { specialEventId: null } });
+    await prisma.timeEntry.updateMany({ where: { specialEventId: { in: eventIds } }, data: { specialEventId: null } });
+    await prisma.auditLog.deleteMany({ where: { orgId: org.id, targetType: 'special_event', targetId: { in: eventIds } } });
+    await prisma.specialEvent.deleteMany({ where: { id: { in: eventIds } } });
     // A local run's org is the run's own; the test org stays.
     if (!testOrg && org.slug === `${LOCAL_SLUG_PREFIX}${runId}`) await prisma.organization.delete({ where: { id: org.id } });
   }
@@ -277,6 +284,8 @@ try {
       refreshToken: session.refreshToken,
     },
     resorts: [lodge, summit].map((r) => ({ id: r.id, name: r.name, timeZone: r.timeZone })),
+    /** Start every special event a run creates with this, so --cleanup removes it (Plan 62). */
+    eventPrefix: `${tag(runId)} `,
     devices,
     patrollers: [ann, ben, cy].map(strip),
     /** Ann's and Ben's own sessions, as their phones: the same shape as `staff`'s tokens. */

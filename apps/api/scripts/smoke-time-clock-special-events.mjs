@@ -189,6 +189,12 @@ ok('the Hours report filters by it', Array.isArray(hours) && hours.length === 1 
 const other = await staffCall('POST', '/time-clock/special-events', { name: `${PREFIX} Fundraiser` }).then(body);
 const clash = await staffCall('PATCH', `/time-clock/special-events/${other.id}`, { name: `${PREFIX} spring race` });
 ok('renaming onto a current name is refused (R4)', clash.status === 409 && (await body(clash)).code === 'name_taken', String(clash.status));
+const before = (await entryOf(ann)).updatedAt;
+const renamed = await staffCall('PATCH', `/time-clock/special-events/${race.id}`, { name: `${PREFIX} Spring Race 2026` }).then(body);
+const after = await entryOf(ann);
+const rewalk = await fetch(`${BASE}/orgs/${org.id}/time-clock/entries?walk=true&updatedSince=${before.toISOString()}`, { headers: lodgeIpad.H }).then(body);
+ok('renaming re-sends its entries with the new name', renamed.name === `${PREFIX} Spring Race 2026` && after.updatedAt > before
+   && rewalk.entries?.find((e) => e.id === annIn.id)?.specialEventName === `${PREFIX} Spring Race 2026`, `${before.toISOString()} → ${after.updatedAt.toISOString()}`);
 const retired = await staffCall('PATCH', `/time-clock/special-events/${race.id}`, { retired: true }).then(body);
 ok('staff retire it, and it counts its entries', !!retired.retiredAt && retired.entryCount === 4, `${retired.retiredAt} ${retired.entryCount}`);
 
