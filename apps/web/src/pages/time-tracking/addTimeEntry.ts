@@ -1,5 +1,5 @@
 import { ApiError } from '../../lib/api';
-import type { TimeEntryResponse } from '../../lib/api.types';
+import type { PatrollerResponse, TimeEntryResponse } from '../../lib/api.types';
 import { formatDateTime, fromLocalInput } from './shared';
 
 /** What the Add time entry popover holds, as its inputs give it (Plan 61). */
@@ -12,6 +12,22 @@ export interface AddTimeEntryForm {
   clockIn: string;
   /** Empty for a time entry that's still open. */
   clockOut: string;
+}
+
+/**
+ * The patroller picker's choices. The roster route also returns tombstones, so iPads
+ * learn who left: removed members, and every super admin (never on a roster). Those
+ * aren't anyone's to add time for. Inactive patrollers stay, labelled, for backfilling.
+ */
+export function patrollerOptions(roster: PatrollerResponse[]) {
+  return roster
+    .filter((p) => !p.deletedAt)
+    .map((p) => ({
+      value: p.id,
+      label: p.displayName,
+      sublabel: [p.nspId, p.active ? '' : 'Inactive'].filter(Boolean).join(' · '),
+      keywords: `${p.firstName} ${p.lastName} ${p.nspId}`,
+    }));
 }
 
 export const canAdd = (f: AddTimeEntryForm) => !!(f.patrollerId && f.resortId && f.clockIn);

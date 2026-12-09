@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../lib/api';
-import type { TimeEntryResponse } from '../../lib/api.types';
-import { addEntryBody, addRefusal, canAdd, type AddTimeEntryForm } from './addTimeEntry';
+import type { PatrollerResponse, TimeEntryResponse } from '../../lib/api.types';
+import { addEntryBody, addRefusal, canAdd, patrollerOptions, type AddTimeEntryForm } from './addTimeEntry';
 import { formatDateTime } from './shared';
 
 const form = (over: Partial<AddTimeEntryForm> = {}): AddTimeEntryForm => ({
@@ -55,5 +55,19 @@ describe('adding a time entry (Plan 61)', () => {
   it("falls back to the server's sentence, or a generic one", () => {
     expect(addRefusal(new ApiError(400, 'Clock-out must be after clock-in.'))).toBe('Clock-out must be after clock-in.');
     expect(addRefusal(new Error('network'))).toBe('That didn’t work. Try again.');
+  });
+
+  it('offers members only: no removed people or super admins, inactive ones labelled', () => {
+    const p = (over: Partial<PatrollerResponse>): PatrollerResponse => ({
+      id: 'x', orgId: 'o', firstName: 'A', lastName: 'B', displayName: 'A B', nspId: '', patrolLevel: null,
+      email: null, phone: null, contactVerified: false, active: true, deletedAt: null, updatedAt: '', ...over,
+    });
+    const options = patrollerOptions([
+      p({ id: 'on', displayName: 'Ann Smith', nspId: '100001' }),
+      p({ id: 'off', displayName: 'Ben Ray', nspId: '100002', active: false }),
+      p({ id: 'staff', displayName: 'Cy Lee', active: false }),
+      p({ id: 'gone', displayName: 'Removed Member', active: false, deletedAt: '2026-12-01T00:00:00.000Z' }),
+    ]);
+    expect(options.map((o) => [o.value, o.sublabel])).toEqual([['on', '100001'], ['off', '100002 · Inactive'], ['staff', 'Inactive']]);
   });
 });

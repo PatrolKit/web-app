@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import type { TimeEntryResponse } from '../../lib/api.types';
 import SearchableSelect from '../../components/SearchableSelect';
-import { addEntryBody, addRefusal, canAdd, type AddTimeEntryForm } from './addTimeEntry';
+import { addEntryBody, addRefusal, canAdd, patrollerOptions, type AddTimeEntryForm } from './addTimeEntry';
 
 const DUTY_TYPES = ['patrol', 'training', 'instruction', 'other'];
 
@@ -34,12 +34,7 @@ export default function AddTimeEntryDialog({ orgId, resorts, defaultResortId, on
     queryKey: ['time-clock/patrollers', orgId],
     queryFn: () => api.timeClock.patrollers(orgId),
   });
-  const options = patrollers.map((p) => ({
-    value: p.id,
-    label: p.displayName,
-    sublabel: [p.nspId, p.active ? '' : 'Inactive'].filter(Boolean).join(' · '),
-    keywords: `${p.firstName} ${p.lastName} ${p.nspId}`,
-  }));
+  const options = patrollerOptions(patrollers);
 
   const save = useMutation({
     mutationFn: () => api.timeClock.addEntry(orgId, form.patrollerId, addEntryBody(form)),
